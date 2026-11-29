@@ -118,6 +118,7 @@ COMPONENT_ALIASES = {
 BUNDLED_LIBRARIES = {
     "dav1d": "libdav1d.a",
     "zlib": "libz.a",
+    "x265": "libx265.a",
 }
 
 NETWORK_PROTOCOLS = {

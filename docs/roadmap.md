@@ -16,7 +16,7 @@ No slices are ready.
 
 ## Later
 
-- FFB-6: Decide whether tools supports toolbox workflows and provide the required components or document the non-consumer decision; see [the ticket](../TODO.md).
+- FFB-10: Pin libzimg and add `zscale`/`tonemap` for toolbox's HDR encode path; FFB-6 delivered the null muxer, audio analysis filters and `libx265`; see [the tickets](../TODO.md).
 - FFB-1: Support Discover's WebP thumbnail encoding in tools and runtime; see [the ticket](../TODO.md).
 - FFB-2: Evaluate a Chromium-compatible shared FFmpeg profile; see [the ticket](../TODO.md).
 - FFB-3: Establish representative shipped media throughput baselines; see [the ticket](../TODO.md).

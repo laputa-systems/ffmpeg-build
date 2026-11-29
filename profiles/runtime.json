@@ -8,6 +8,7 @@
     "ffmpeg",
     "dav1d",
     "zlib",
+    "x265",
     "libdrm",
     "libva"
   ],
@@ -72,7 +73,9 @@
       "mov_text",
       "flac",
       "pcm_s16le",
-      "aac"
+      "aac",
+      "libx265",
+      "wrapped_avframe"
     ],
     "muxers": [
       "mp4",
@@ -86,7 +89,8 @@
       "wav",
       "ogg",
       "matroska",
-      "ass"
+      "ass",
+      "null"
     ],
     "parsers": [
       "h264",
@@ -134,7 +138,12 @@
       "anullsrc",
       "sine",
       "testsrc2",
-      "cropdetect"
+      "cropdetect",
+      "asplit",
+      "astats",
+      "ebur128",
+      "firequalizer",
+      "loudnorm"
     ],
     "hwaccels": [],
     "protocols": [
@@ -172,11 +181,13 @@
         "CoreServices"
       ],
       "external_libraries": [
-        "dav1d"
+        "dav1d",
+        "x265"
       ],
       "bundled_dependencies": [
         "dav1d",
-        "zlib"
+        "zlib",
+        "x265"
       ],
       "system_libraries": []
     },
@@ -201,11 +212,13 @@
       "frameworks": [],
       "system_libraries": [],
       "external_libraries": [
-        "dav1d"
+        "dav1d",
+        "x265"
       ],
       "bundled_dependencies": [
         "dav1d",
         "zlib",
+        "x265",
         "libdrm",
         "libva"
       ]
@@ -231,11 +244,13 @@
       "frameworks": [],
       "system_libraries": [],
       "external_libraries": [
-        "dav1d"
+        "dav1d",
+        "x265"
       ],
       "bundled_dependencies": [
         "dav1d",
         "zlib",
+        "x265",
         "libdrm",
         "libva"
       ]
