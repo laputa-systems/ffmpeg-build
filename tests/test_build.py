@@ -1346,6 +1346,7 @@ class StageTests(unittest.TestCase):
             "protocols": ["file"], "indevs": ["lavfi"], "encoders": ["aac"], "subtitle_decoders": ["mov_text"],
         }}
         config = build.target_config(profile, target)
+        config["system_libraries"] = ["fixture-system"]
         toolchain = {"cc": "fixture clang", "sysroot": "/", "cpu_baseline": config["cpu_baseline"], "libc": "musl 1.2.6"}
         build_root = pathlib.Path(self.temp.name) / "build"
         ffmpeg = build_root / target / "tools" / "ffmpeg"
@@ -1789,6 +1790,8 @@ class StageTests(unittest.TestCase):
             (stage / "include" / "device.h").symlink_to("libavdevice/avdevice.h")
             (stage / "include" / "libavcodec" / "avcodec.h").unlink()
             (stage / "lib" / "unlisted.txt").write_bytes(b"unexpected library payload")
+            codec_link = "libavcodec.so" if platform == "linux" else "libavcodec.dylib"
+            (stage / "lib" / codec_link).unlink()
             (pkgconfig / "libavfilter.pc").unlink()
             (pkgconfig / "libavutil.pc").write_text("prefix=/fixture/nonrelocatable\n", encoding="utf-8")
             (binaries / "ffprobe").unlink()
@@ -1809,6 +1812,11 @@ class StageTests(unittest.TestCase):
                     {"encoders": ["aac"]}, {"protocols": ["file", "http"]}, {"libraries": entries},
                 )
                 self.assertEqual(audit.finish(), 1, stdout.getvalue())
+            self.assertIn(
+                f"FAIL audit: lib/ holds exactly the runtime libraries and their links: "
+                f"libavcodec: missing symlink lib/{codec_link}; unexpected files in lib/: ['lib/unlisted.txt']",
+                stdout.getvalue(),
+            )
             self.assertEqual(
                 [line.split(": ", 2)[1] for line in stdout.getvalue().splitlines() if line.startswith("FAIL audit: ")],
                 [
@@ -3473,6 +3481,11 @@ class RuntimeStageTests(unittest.TestCase):
         for library in build.RUNTIME_VA_LIBRARIES:
             self.write(f"lib/{library}.so.2")
         self.assertTrue(build.stage_complete(self.stage, runtime, "linux"))
+        for library in build.RUNTIME_VA_LIBRARIES:
+            path = self.stage / "lib" / f"{library}.so.2"
+            path.unlink()
+            self.assertFalse(build.stage_complete(self.stage, runtime, "linux"), library)
+            path.write_bytes(b"fixture")
         self.assertFalse(build.stage_complete(self.stage, runtime, "macos"))
         (self.stage / "share/licenses/ffmpeg/COPYING.GPLv2").unlink()
         self.assertFalse(build.stage_complete(self.stage, runtime, "linux"))
