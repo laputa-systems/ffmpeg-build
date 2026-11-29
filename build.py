@@ -382,7 +382,6 @@ def configure_args_for(profile, target, build_dir, deps, toolchain):
     programs = ["--disable-programs"]
     if artifact in ("tools", "runtime"):
         programs += [f"--enable-{name}" for name in TOOLS_PROGRAMS]
-    if artifact == "tools":
         programs.append("--pkg-config-flags=--static")
     linkage = ["--enable-shared", "--disable-static"] if artifact == "runtime" else ["--disable-shared", "--enable-static"]
     args = [
@@ -445,8 +444,8 @@ def runtime_link_args(platform_name):
         ]
     stack = f"-Wl,-z,stack-size={MUSL_THREAD_STACK_BYTES}"
     return [
-        f"--extra-ldexeflags=-Wl,@../{LINKER_RESPONSE_FILES['program']} {stack}",
-        f"--extra-ldsoflags=-Wl,@../{LINKER_RESPONSE_FILES['library']} {stack}",
+        f"--extra-ldexeflags=-Wl,@../{LINKER_RESPONSE_FILES['program']} {stack} -static-libgcc",
+        f"--extra-ldsoflags=-Wl,@../{LINKER_RESPONSE_FILES['library']} {stack} -static-libgcc",
     ]
 
 
@@ -616,7 +615,16 @@ def build_x265(source, source_dir, build_dir, prefix, env, config):
         env,
         ["-DENABLE_SHARED=OFF", "-DENABLE_CLI=OFF", "-DENABLE_ASSEMBLY=ON", "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"],
     )
-    drop_shared_libgcc(prefix / "lib" / "pkgconfig" / "x265.pc")
+    pc = prefix / "lib" / "pkgconfig" / "x265.pc"
+    drop_shared_libgcc(pc)
+    if config["platform"] == "linux":
+        cxx = config.get("cxx", "c++")
+        archive = output([cxx, "-print-file-name=libstdc++.a"])
+        libgcc = output([cxx, "-print-file-name=libgcc.a"])
+        for library in (archive, libgcc):
+            if not pathlib.Path(library).is_file():
+                fail(f"static C++ runtime archive not found: {library}")
+        static_libstdcxx(pc, archive, libgcc)
 
 
 def drop_shared_libgcc(pc_path):
@@ -628,6 +636,26 @@ def drop_shared_libgcc(pc_path):
             line = " ".join(flag for flag in line.split(" ") if flag != "-lgcc_s")
         lines.append(line)
     pc_path.write_text("\n".join(lines) + "\n")
+
+
+def static_libstdcxx(pc_path, archive, libgcc):
+    cxx_library = pathlib.Path(archive)
+    gcc_library = pathlib.Path(libgcc)
+    lines = []
+    for line in pc_path.read_text().splitlines():
+        if line.startswith("Libs.private:"):
+            line = line.replace(
+                "-lstdc++", f"-L{cxx_library.parent} -l:{cxx_library.name}"
+            ).replace(
+                "-lgcc", f"-L{gcc_library.parent} -l:{gcc_library.name}"
+            )
+        lines.append(line)
+    temporary = pc_path.with_name(pc_path.name + ".tmp")
+    try:
+        temporary.write_text("\n".join(lines) + "\n")
+        os.replace(temporary, pc_path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def build_svtav1(source, source_dir, build_dir, prefix, env, config):

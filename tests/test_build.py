@@ -472,7 +472,7 @@ class ConfigureContractTests(unittest.TestCase):
         toolchain = {"sysroot": "/sdk"}
         for artifact, linkage, extra in (
             ("sdk", ["--disable-shared", "--enable-static"], []),
-            ("runtime", ["--enable-shared", "--disable-static"], ["--enable-ffmpeg", "--enable-ffprobe"]),
+            ("runtime", ["--enable-shared", "--disable-static"], ["--enable-ffmpeg", "--enable-ffprobe", "--pkg-config-flags=--static"]),
         ):
             profile = {
                 "profile": artifact, "artifact": artifact, "license": "lgpl",
@@ -2638,7 +2638,7 @@ class RuntimeProfileTests(unittest.TestCase):
             self.assertEqual([arg for arg in args if arg.startswith(("--enable-indev", "--enable-outdev"))], ["--enable-indev=lavfi"])
             self.assertNotIn("--enable-static", args)
             self.assertNotIn("--enable-ffplay", args)
-            self.assertNotIn("--pkg-config-flags=--static", args)
+            self.assertIn("--pkg-config-flags=--static", args)
             self.assertIn("--enable-ffmpeg", args)
             self.assertIn("--enable-ffprobe", args)
 
@@ -3527,6 +3527,17 @@ class StaticPkgConfigTests(unittest.TestCase):
                 "Libs.private: -lstdc++ -lm -lssp_nonshared -lgcc -lgcc -lrt -ldl\n",
             )
 
+
+    def test_x265_pc_links_the_cxx_runtime_statically(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pc = pathlib.Path(tmp) / "x265.pc"
+            pc.write_text("Libs: -L${libdir} -lx265\nLibs.private: -lstdc++ -lm -lgcc\n")
+            build.static_libstdcxx(pc, "/toolchain/lib/libstdc++.a", "/toolchain/lib/libgcc.a")
+            self.assertEqual(
+                pc.read_text(),
+                "Libs: -L${libdir} -lx265\n"
+                "Libs.private: -L/toolchain/lib -l:libstdc++.a -lm -L/toolchain/lib -l:libgcc.a\n",
+            )
 
     def test_vpx_pc_points_at_the_real_prefix(self):
         with tempfile.TemporaryDirectory() as tmp:
