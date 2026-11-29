@@ -202,5 +202,32 @@ done
 check "decode av1 with libdav1d" sh -c '"$1" -v error -c:v libdav1d -i "$2" -map 0:v -f image2 -update 1 -frames:v 1 frame.png && test -s frame.png' \
     sh "$ffmpeg" "$fixtures/video-av1.mp4"
 
+has_component() {
+    list=$("$ffmpeg" -hide_banner "$1") || return
+    case $list in
+        *" $2 "*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+check "null muxer" has_component -muxers null
+check "libx265 encoder" has_component -encoders libx265
+for filter in asplit astats ebur128 firequalizer loudnorm; do
+    check "filter $filter" has_component -filters "$filter"
+done
+check "ebur128 analysis to null" ff -i "file:$fixtures/audio.mp3" -map 0:a:0 \
+    -af ebur128 -f null -
+check "ebur128 with attached art to null" ff -i "file:h264.mp4" \
+    -af ebur128=peak=true:framelog=quiet -f null -
+check "astats analysis to null" ff -i "file:$fixtures/audio.mp3" -map 0:a:0 \
+    -af astats=metadata=1:reset=0 -f null -
+check "loudnorm measurement to null" ff -i "file:$fixtures/audio.mp3" -map 0:a:0 \
+    -af loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json -f null -
+check "firequalizer and asplit graph to null" ff -i "file:$fixtures/audio.mp3" -map 0:a:0 \
+    -filter_complex "[0:a]asplit=2[out][an];[an]firequalizer=gain_entry='entry(0,0);entry(24000,0)'[fq]" \
+    -map "[out]" -map "[fq]" -f null -
+check "encode libx265" ff -t 1 -i "file:$fixtures/video-h264.mp4" -map 0:v:0 \
+    -c:v libx265 -preset ultrafast -x265-params log-level=none -f matroska "file:x265.mkv"
+check "libx265 output is hevc" expect_streams x265.mkv video:hevc
+
 printf 'TOTAL %d passed, %d failed\n' "$passed" "$failed"
 [ "$failed" -eq 0 ]

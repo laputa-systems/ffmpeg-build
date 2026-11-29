@@ -1205,7 +1205,7 @@ class StageTests(unittest.TestCase):
 
     def test_missing_source_inventory_requires_all_profile_pins(self):
         profile, _ = build.load_profile("tools")
-        self.assertEqual(build.mismatched_source_pins({}, profile, build.load_sources()), ["ffmpeg", "dav1d", "zlib"])
+        self.assertEqual(build.mismatched_source_pins({}, profile, build.load_sources()), ["ffmpeg", "dav1d", "zlib", "x265"])
 
     def test_package_reports_incomplete_stage(self):
         target = "aarch64-apple-darwin"

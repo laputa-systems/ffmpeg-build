@@ -1,5 +1,5 @@
 Prefix: FFB
-Next: 10
+Next: 11
 
 ### FFB-6 · P2 · tools lacks the filters, null muxer and libx265 that toolbox's movie and music commands run
 
@@ -72,3 +72,13 @@ Next: 10
 - **Recommendation:** Add build_libdrm and build_libva to a mutation scope (with the receipts the selector expects), qualify RUNTIME_VA_LIBRARIES through the runtime audit scope, and run the scopes on both Linux architectures.
 - **Fix with:** none
 - **Effort:** M
+
+### FFB-10 · P3 · tools lacks zscale and tonemap for toolbox's HDR encode path
+
+- **Area:** Profiles / Consumers
+- **Where:** profiles/tools.json; profiles/runtime.json; docker/Dockerfile; scripts/setup-dev
+- **Problem:** joshuarli/toolbox `movies encode --hdr-policy tonemap` (src/tool/movies/encode.py:407) runs a zscale+tonemap filter graph. The installed tools ffmpeg 9.0.2 has neither filter: `ffmpeg -h filter=zscale` and `-h filter=tonemap` are absent, so that toolbox workflow fails on this host. FFB-6 delivered the null muxer, the analysis filters and libx265, but zscale is FFmpeg's libzimg wrapper and there is no pinned zimg source in sources.lock.json. The upstream GitHub source archive for zimg release-3.0.6 contains autogen.sh and configure.ac but no generated configure, and neither the pinned Alpine build image nor scripts/setup-dev installs autoconf, automake or libtool; this macOS host has none of them either. Adding the source therefore needs a build-image and host-setup change as well as a new lock pin.
+- **Recommendation:** Pin a zimg source by URL and SHA-256 in sources.lock.json, add a static autotools builder and license notice, and add autoconf/automake/libtool to docker/Dockerfile and scripts/setup-dev. Then add zscale and tonemap to tools and runtime, exercise the exact toolbox HDR graph in tests/tools-workflows.sh, and record the components in docs/tools-profile.md. Accept: `ffmpeg -h filter=zscale` and `-h filter=tonemap` succeed on the installed tools pair and the HDR encode workflow passes with only that ffmpeg on PATH.
+- **Fix with:** reference-parity
+- **Effort:** M
+

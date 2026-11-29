@@ -1,6 +1,6 @@
 # tools
 
-`profiles/tools.json` defines the headless `ffmpeg`/`ffprobe` pair that `usr` installs. It exists for local postprocessing: yt-dlp merges, metadata, subtitles and thumbnails, and the macOS `encode` command. FFmpeg is not a network client here; yt-dlp remains the downloader.
+`profiles/tools.json` defines the headless `ffmpeg`/`ffprobe` pair that `usr` installs. It exists for local postprocessing: yt-dlp merges, metadata, subtitles and thumbnails, the macOS `encode` command, and toolbox's music and movie inspection, tagging and audio analysis commands. FFmpeg is not a network client here; yt-dlp remains the downloader.
 
 ## Commands
 
@@ -27,7 +27,7 @@ The stage holds only `bin/ffmpeg`, `bin/ffprobe`, and `share/ffmpeg-build/manife
 
 ## Where the component set comes from
 
-The component set comes from running the real commands, not from a guess. yt-dlp ran offline with `--load-info-json` and `--enable-file-urls` against `file://` fixtures, using the `vdl` and `mdl` flags from `usr/dotfiles/base/.local/bin`. Its `-v` output gave the exact FFmpeg command lines, which `tests/tools-workflows.sh` repeats. Without mutagen or AtomicParsley, yt-dlp embeds thumbnails through FFmpeg; that is the path tested. The `encode` arguments are copied from `usr/dotfiles/base/.local/bin/encode` into `tests/encode-command.sh`.
+The component set comes from running the real commands, not from a guess. yt-dlp ran offline with `--load-info-json` and `--enable-file-urls` against `file://` fixtures, using the `vdl` and `mdl` flags from `usr/dotfiles/base/.local/bin`. Its `-v` output gave the exact FFmpeg command lines, which `tests/tools-workflows.sh` repeats. Without mutagen or AtomicParsley, yt-dlp embeds thumbnails through FFmpeg; that is the path tested. The `encode` arguments are copied from `usr/dotfiles/base/.local/bin/encode` into `tests/encode-command.sh`. Toolbox's `music scan`, `music loudness`, `movies loudnorm` and `movies encode` call sites add the analysis filters, the `null` muxer and `libx265`; `tests/tools-workflows.sh` exercises each of those paths against generated audio fixtures and a short libx265 encode.
 
 Ablation kept the set minimal. Candidates that no workflow needed were removed and the build re-run. Removed this way: the `aac` demuxer; the `png`, `mjpeg`, `webp`, `h263`, `vp8`, `ac3`, `opus`, `vorbis`, `mpegvideo`, `mpeg4video`, `av1`, `vp9`, `hevc`, and `mpegaudio` parsers; the `ass` demuxer; the `ssa` decoder; the native `av1` decoder (libdav1d decodes AV1); and the `null`, `anull`, `format`, and `aformat` filters. Those filters, plus the `ac3`, `mpegaudio`, and `vp9` parsers, come back as dependencies of other components and are listed under auto-selected. Each component that remains failed a workflow when it was absent, or is a direct requirement of one:
 
@@ -46,31 +46,38 @@ Ablation kept the set minimal. Candidates that no workflow needed were removed a
 | | `subrip` | `--convert-subs srt` |
 | | `mov_text` | remux/embed into mp4; `encode` |
 | | `hevc_videotoolbox`, `aac_at` (macOS only) | `encode` |
+| | `libx265` | toolbox `movies encode` `libx265` preset |
+| | `wrapped_avframe` | default encoder the `null` muxer needs when the input also has an attached-picture stream |
 | muxers | `mp4`, `ipod`, `mov` | merge, metadata, thumbnail, fixup, `encode`; `mp4` and `ipod` depend on `mov` |
 | | `webm`, `mp3` | `mdl` metadata on webm and mp3 audio |
 | | `srt`, `image2` | subtitle and thumbnail convert |
+| | `null` | toolbox `music` analysis, `movies loudnorm`, crop detect and post-encode decode to `-f null -` |
 | parsers | `h264`, `aac` | mpegts fixup to mp4 |
 | bsfs | `aac_adtstoasc` | mpegts fixup to mp4 |
 | | `setts` | yt-dlp probes `ffmpeg -bsfs` for `setts` and uses it in `FixupTimestamp` |
 | filters | `scale`, `aresample` | `encode` `-vf scale`, `-ac 2` |
+| | `asplit`, `astats`, `firequalizer` | toolbox `music scan` spectral verdict graph |
+| | `ebur128`, `loudnorm` | toolbox `music loudness` and `movies loudnorm` measurement |
 
-Auto-selected by configure and recorded in the manifest: `vp3` decoder (from `theora`), `vp9_superframe` and `vp9_superframe_split` bsfs, the `ac3`, `mpegaudio`, and `vp9` parsers, and the `aformat`, `anull`, `atrim`, `crop`, `format`, `hflip`, `null`, `rotate`, `transpose`, `trim`, and `vflip` filters. The `ffmpeg` program selects the filter graph defaults and autorotation.
+Auto-selected by configure and recorded in the manifest: `vp3` decoder, `pgs_frame_merge`, `vp9_superframe` and `vp9_superframe_split` bsfs, the `ac3`, `flac`, `mpegaudio`, and `vp9` parsers, and the `aformat`, `anull`, `atrim`, `crop`, `format`, `hflip`, `null`, `rotate`, `transpose`, `trim`, and `vflip` filters. The `ffmpeg` program selects the filter graph defaults and autorotation.
 
 `.m2v` is in `encode`'s extension list, but an elementary stream has no audio, and `encode` maps `0:a:0` unconditionally. It cannot succeed with any FFmpeg, so no fixture covers it.
 
 ## Restrictions
 
-The audit enforces these. The profile uses `--disable-autodetect`, `--disable-everything`, `--disable-network`, and `--enable-gpl`. libavdevice is enabled only for the `lavfi` input device (`indevs` in the profile), which `-f lavfi` sources in the workflows and fixtures need; every other input and output device stays off. `cropdetect` requires GPL, so `tools` is GPL version 2 or later. Programs are `ffmpeg` and `ffprobe` only; `ffplay` is never built. There are no devices other than `lavfi`, no hwaccels or network protocols, and no encoder or muxer outside the requested set. dav1d is the only external library, and zlib and dav1d are linked statically. On macOS, `otool -L` lists only `/usr/lib/libSystem.B.dylib` and the AudioToolbox, VideoToolbox, CoreFoundation, CoreMedia, CoreVideo, and CoreServices frameworks. No file in the stage contains the build root.
+The audit enforces these. The profile uses `--disable-autodetect`, `--disable-everything`, `--disable-network`, and `--enable-gpl`. libavdevice is enabled only for the `lavfi` input device (`indevs` in the profile), which `-f lavfi` sources in the workflows and fixtures need; every other input and output device stays off. `cropdetect` and x265 require GPL, so `tools` is GPL version 2 or later. Programs are `ffmpeg` and `ffprobe` only; `ffplay` is never built. There are no devices other than `lavfi`, no hwaccels or network protocols, and no encoder or muxer outside the requested set. dav1d and x265 are the external libraries, and zlib, dav1d and x265 are linked statically. On macOS, `otool -L` lists only `/usr/lib/libSystem.B.dylib` and the AudioToolbox, VideoToolbox, CoreFoundation, CoreMedia, CoreVideo, and CoreServices frameworks. No file in the stage contains the build root.
+
+Toolbox's `zscale`/`tonemap` HDR path is not supported here: `zscale` needs a pinned libzimg source and autotools in the build image, neither of which this profile has. It is tracked separately from FFB-6.
 
 `encode` hardware execution is separate from encoder availability. `tests/encode-command.sh` runs the full `archive-720p-cq52` command on this host, which exercises VideoToolbox. Seeing `hevc_videotoolbox` in `-encoders` alone does not prove that hardware encoding works.
 
 ## macOS result
 
 ```text
-audit: 47 passed, 0 failed
-tools-workflows: 55 passed, 0 failed
+audit: 53 passed, 0 failed
+tools-workflows: 69 passed, 0 failed
 encode-command: 24 passed, 0 failed (Apple Silicon, VideoToolbox executed)
-ffmpeg 8,756,256 B, ffprobe 8,570,544 B (stripped, ad-hoc signed)
+ffmpeg 13,048,912 B, ffprobe 12,880,032 B (stripped, ad-hoc signed)
 ```
 
 ## Linux
