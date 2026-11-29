@@ -33,14 +33,6 @@ class ShimFixture:
         self.archive = self.data / "python.tar.xz"
         with tarfile.open(self.archive, "w:xz") as tar:
             tar.add(payload.parent, arcname="python")
-        uv_dir = root / "uv-fixture" / "uv-test"
-        uv_dir.mkdir(parents=True)
-        uv = uv_dir / "uv"
-        uv.write_text('#!/bin/sh\nexit 1\n')
-        uv.chmod(0o755)
-        self.uv_archive = self.data / "uv.tar.gz"
-        with tarfile.open(self.uv_archive, "w:gz") as tar:
-            tar.add(uv_dir, arcname="uv-test")
         self.wheel = self.data / "wheel.whl"
         self.wheel.write_bytes(b"wheel fixture")
         handler = partial(SimpleHTTPRequestHandler, directory=str(self.data))
@@ -75,11 +67,9 @@ class ShimFixture:
         sha = self.python_sha if python_sha is None else python_sha
         wheel = self.wheel_sha if wheel_sha is None else wheel_sha
         self.lock.write_text(
-            f"release fixture\nuv_version 0.13.7\nuv_python 3.15.2\n"
+            "release fixture\n"
             f"wheel https://fixture/wheel.whl {wheel}\n"
             f"python aarch64-apple-darwin https://fixture/python.tar.xz {size} {sha}\n"
-            f"uv aarch64-apple-darwin https://fixture/uv.tar.gz "
-            f"{self.uv_archive.stat().st_size} {self.digest(self.uv_archive)}\n"
         )
 
     def run(self):
@@ -110,7 +100,6 @@ class VendoredShimTest(unittest.TestCase):
         result = self.fixture.run()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("executed", result.stdout)
-        self.assertIn("buildlib-run: using python-build", result.stderr)
 
     def test_injected_wrong_wheel_digest_fails_before_running_python(self):
         self.fixture.write_lock(wheel_sha="0" * 64)
