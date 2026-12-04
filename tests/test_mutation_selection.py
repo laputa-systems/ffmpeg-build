@@ -38,6 +38,10 @@ class MutationSelectionTests(unittest.TestCase):
         with redirect_stderr(io.StringIO()):
             self.assertEqual(selection.select({"bootstrap/buildlib-run": "M"}, {}), sorted(selection.SCOPES))
 
+    def test_the_linux_build_image_selects_every_scope(self):
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(selection.select({"docker/Dockerfile": "M"}, {}), sorted(selection.SCOPES))
+
     def test_unknown_functions_and_module_bindings_fail_selection(self):
         old = b"def unclassified():\n    return 0\n"
         with self.assertRaisesRegex(ValueError, "unclassified"):
