@@ -43,6 +43,11 @@ class ShimFixture:
         self.bin.mkdir()
         (self.bin / "uname").write_text('#!/bin/sh\ncase "$1" in -s) echo Darwin;; -m) echo arm64;; esac\n')
         (self.bin / "uname").chmod(0o755)
+        # buildlib-run refuses macOS older than 27, so the faked Darwin host reports a supported version.
+        (self.bin / "sw_vers").write_text(
+            '#!/bin/sh\n[ "$1" = -productVersion ] || exit 2\necho 27.0\n'
+        )
+        (self.bin / "sw_vers").chmod(0o755)
         self.real_curl = shutil.which("curl")
         wrapper = self.bin / "curl"
         wrapper.write_text(
