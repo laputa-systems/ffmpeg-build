@@ -16,7 +16,7 @@ No slices are ready.
 
 ## Later
 
-- FFB-10: Pin libzimg and add `zscale`/`tonemap` for toolbox's HDR encode path; FFB-6 delivered the null muxer, audio analysis filters and `libx265`; see [the tickets](../TODO.md).
+- FFB-10: Pin libzimg and add `zscale`/`tonemap` for toolbox's HDR encode path; FFB-6 (closed) delivered the null muxer, audio analysis filters and `libx265`; see [the tickets](../TODO.md).
 - FFB-1: Support Discover's WebP thumbnail encoding in tools and runtime; see [the ticket](../TODO.md).
 - FFB-2: Evaluate a Chromium-compatible shared FFmpeg profile; see [the ticket](../TODO.md).
 - FFB-3: Establish representative shipped media throughput baselines; see [the ticket](../TODO.md).
@@ -24,7 +24,7 @@ No slices are ready.
 - FFB-5: Measure shipped artifact sizes and startup; see [the ticket](../TODO.md).
 - Qualify Apple VideoToolbox with `encode archive-720p-cq52 <disposable fixture>` and confirm HEVC `hvc1` and AAC output; encoder availability alone does not prove hardware execution. No ticket recorded.
 - Qualify provisioning on a disposable Alpine edge host with `doas env INSTALL_MODE=server sh usr/host/alpine/install.sh` and `doas sh usr/host/alpine/verify.sh`; container tests do not prove host provisioning. No ticket recorded.
-- Qualify real GPU VA-API decode with `tests/run.sh linux-vaapi`, a `/dev/dri/renderD*` node, and a VA driver; SDK linkage audit alone does not prove hardware decode. No ticket recorded.
-- Run Player's GUI, audio, and visual checks on the owner's machine with `scripts/manual-checklist.sh --fixture-dir .work/fixtures --release`. No ticket recorded.
+- Qualify real GPU VA-API decode with `tests/run.sh linux-vaapi` in `play`, a `/dev/dri/renderD*` node, and a VA driver; SDK linkage audit alone does not prove hardware decode. No ticket recorded.
+- Run Player's GUI, audio, and visual checks on the owner's machine with `scripts/manual-checklist.sh` in `play` (`--fixture-dir .work/fixtures --release`). No ticket recorded.
 - Verify whether the previously recorded local `usr` FFmpeg-pair commits still need to be pushed; the extraction status recorded that as an owner action. No ticket recorded.
 - Follow up the buildlib bootstrap mutation-selector coverage and possible downloader removal; see [buildlib adoption](buildlib-adoption.md#follow-up-outside-this-slice). No ticket recorded.

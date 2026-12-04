@@ -7,6 +7,8 @@ Producer repository for the pinned FFmpeg sources, profiles, builds, audits, and
 
 The roadmap, [docs/roadmap.md](docs/roadmap.md), holds all current and future work; its Status is the resume point.
 
+Topic docs: [development environment](docs/DEVELOPMENT.md), [artifacts](docs/artifacts.md), [release](docs/release.md), [tools](docs/tools-profile.md), [runtime](docs/runtime.md), [play-sdk](docs/play-sdk.md), [fixtures](docs/fixtures.md), [baseline](docs/baseline.md) and [buildlib adoption](docs/buildlib-adoption.md).
+
 ## Commands
 
 ```sh
@@ -29,7 +31,7 @@ python3 -m unittest discover -s tests
 - `runtime` is exactly the union of `tools` and `play-sdk` per target, built shared: no network protocols or `ffplay`, and the virtual `lavfi` input is the only device.
 - `play-sdk` has no programs, encoders, muxers, devices, or network protocols.
 - `tools` has no network protocols or `ffplay`, and the virtual `lavfi` input is the only device.
-- `fixtures` is test-only, GPL, and builds only `x86_64-unknown-linux-musl`: static `ffmpeg`/`ffprobe` with `libx264`, `libx265`, `libsvtav1`, `libvpx`, `libmp3lame`, and `libopus` for Play's fixture generator. It is released only as the `ffmpeg-fixtures-<version>-x86_64-unknown-linux-musl.tar.xz` archive for generating test data and is not a runtime.
+- `fixtures` is test-only and GPL: static `ffmpeg`/`ffprobe` with the external encoders listed in [fixtures](docs/fixtures.md), built for the Linux musl targets and released only as the `ffmpeg-fixtures-<version>-x86_64-unknown-linux-musl.tar.xz` archive for generating Play's test data. It is not a runtime.
 - Each profile declares `license`: `tools` and `runtime` are `gpl` (GPL version 2 or later, needed for `cropdetect`), `fixtures` is `gpl` (its x264 and x265 encoders are GPLv2), `play-sdk` is `lgpl`. Nonfree and version-3 code are never enabled.
 - Artifacts are relocatable and contain no absolute build prefix. `play-sdk` and `tools` are static. `runtime` ships shared libav* and, on Linux, bundled `libva.so.2` and `libva-drm.so.2`; dav1d, zlib, and Linux libdrm are linked in. Programs and libraries find each other only through `$ORIGIN` or `@loader_path` (macOS install names are `@rpath`), and Linux `NEEDED` is limited to these bundled libraries and musl libc.
 - Archive symlinks exist only in `runtime`, directly in `lib/`, as sibling names that resolve to a regular file.

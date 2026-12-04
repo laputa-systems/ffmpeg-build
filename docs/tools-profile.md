@@ -67,7 +67,7 @@ Auto-selected by configure and recorded in the manifest: `vp3` decoder, `pgs_fra
 
 The audit enforces these. The profile uses `--disable-autodetect`, `--disable-everything`, `--disable-network`, and `--enable-gpl`. libavdevice is enabled only for the `lavfi` input device (`indevs` in the profile), which `-f lavfi` sources in the workflows and fixtures need; every other input and output device stays off. `cropdetect` and x265 require GPL, so `tools` is GPL version 2 or later. Programs are `ffmpeg` and `ffprobe` only; `ffplay` is never built. There are no devices other than `lavfi`, no hwaccels or network protocols, and no encoder or muxer outside the requested set. dav1d and x265 are the external libraries, and zlib, dav1d and x265 are linked statically. On macOS, `otool -L` lists only `/usr/lib/libSystem.B.dylib` and the AudioToolbox, VideoToolbox, CoreFoundation, CoreMedia, CoreVideo, and CoreServices frameworks. No file in the stage contains the build root.
 
-Toolbox's `zscale`/`tonemap` HDR path is not supported here: `zscale` needs a pinned libzimg source and autotools in the build image, neither of which this profile has. It is tracked separately from FFB-6.
+Toolbox's `zscale`/`tonemap` HDR path is not supported here: `zscale` needs a pinned libzimg source and autotools in the build image, neither of which this profile has. It is tracked as FFB-10.
 
 `encode` hardware execution is separate from encoder availability. `tests/encode-command.sh` runs the full `archive-720p-cq52` command on this host, which exercises VideoToolbox. Seeing `hevc_videotoolbox` in `-encoders` alone does not prove that hardware encoding works.
 
