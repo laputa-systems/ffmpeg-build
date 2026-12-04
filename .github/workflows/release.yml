@@ -118,7 +118,13 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: 1
           HOMEBREW_NO_INSTALL_CLEANUP: 1
-        run: brew install meson ninja pkgconf
+        run: brew install pkgconf
+
+      - uses: laputa-systems/buildlib/setup@e17359d523dcc5eaa2639e675b98c40b3a17294d # v0.5.0
+        if: matrix.target == 'aarch64-apple-darwin'
+        with:
+          tools: cmake gluon
+          lock: .github/tools.lock.json
 
       - name: Cache sources
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
