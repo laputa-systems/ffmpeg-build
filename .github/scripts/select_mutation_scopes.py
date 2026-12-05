@@ -58,6 +58,7 @@ SCOPES = {
     }),
     "toolchain": frozenset({"build_fingerprint", "musl_version", "platform_toolchain", "require_native_host"}),
     "tools": frozenset({"audit_tools"}),
+    "va-libraries": frozenset({"build_libdrm", "build_libva"}),
 }
 
 CONFIGURATION = frozenset({
