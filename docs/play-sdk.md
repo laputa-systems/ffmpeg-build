@@ -43,11 +43,11 @@ The PNG and JPEG decoders keep the album-art paths. VideoToolbox stays on macOS 
 
 | Target | Flags | CPU baseline | Consumer links |
 | --- | --- | --- | --- |
-| `aarch64-apple-darwin` | `--enable-videotoolbox`, `-mmacosx-version-min=27.0` | arm64 default | VideoToolbox, CoreFoundation, CoreMedia, CoreVideo, CoreServices |
-| `x86_64-unknown-linux-musl` | `--enable-vaapi`, `--arch=x86_64` | `-march=x86-64` | `libva`, `libva-drm` |
-| `aarch64-unknown-linux-musl` | `--enable-vaapi`, `--arch=aarch64` | `-march=armv8-a` | `libva`, `libva-drm`, `libatomic` |
+| `aarch64-apple-darwin` | `--enable-videotoolbox`, `-mmacosx-version-min=27.0` | `-mcpu=apple-m1` | VideoToolbox, CoreFoundation, CoreMedia, CoreVideo, CoreServices |
+| `x86_64-unknown-linux-musl` | `--enable-vaapi`, `--arch=x86_64` | `-march=x86-64-v3 -madx -maes -mpclmul` | `libva`, `libva-drm` |
+| `aarch64-unknown-linux-musl` | `--enable-vaapi`, `--arch=aarch64` | `-march=armv8-a+crypto` | `libva`, `libva-drm`, `libatomic` |
 
-Every target uses `--enable-pic` and `-fPIC`. The SDK bundles no GPU driver or desktop stack: `libva` and `libva-drm` are system libraries that the consumer links. They appear in `libavutil.pc` as `-lva-drm -lva`, and the manifest lists them under `system_libraries`. GCC adds `-latomic` on aarch64 Linux.
+The CPU baseline is the fleet CPU floor, taken from each profile target's `cpu_flags` and applied to FFmpeg and its bundled dependencies; `audit` checks that every floor flag reached `config.mak`. FFmpeg's assembly still selects newer instruction sets at run time. Every target uses `--enable-pic` and `-fPIC`. The SDK bundles no GPU driver or desktop stack: `libva` and `libva-drm` are system libraries that the consumer links. They appear in `libavutil.pc` as `-lva-drm -lva`, and the manifest lists them under `system_libraries`. GCC adds `-latomic` on aarch64 Linux.
 
 ## Layout
 
@@ -85,7 +85,7 @@ auto-selected: h263 (decoder), vp9_superframe_split (bsf)
 audit: 47 passed, 0 failed
 ```
 
-The build writes six static FFmpeg archives plus `libdav1d.a` and `libz.a`; all archive members are Mach-O arm64 objects, not LTO bitcode. `-fPIC` and `--enable-pic` are present. The toolchain is Apple clang 21.0.0 against the macOS 27.2 SDK with deployment target 27.0 and the default arm64 CPU baseline (no `-march=native`).
+The build writes six static FFmpeg archives plus `libdav1d.a` and `libz.a`; all archive members are Mach-O arm64 objects, not LTO bitcode. `-fPIC` and `--enable-pic` are present. The toolchain is Apple clang 21.0.0 against the macOS 27.2 SDK with deployment target 27.0 and the CPU floor `-mcpu=apple-m1` (no `-march=native`).
 
 Linux (both targets):
 
@@ -95,7 +95,7 @@ programs: none
 encoders, muxers, devices: none
 protocols: file
 ELF machine: x86-64 / ARM aarch64 for every archive member
-CPU flags: -march=x86-64 / -march=armv8-a; no -march=native, no x86 flag on aarch64
+CPU flags: -march=x86-64-v3 -madx -maes -mpclmul / -march=armv8-a+crypto; no -march=native, no x86 flag on aarch64
 glibc: no GLIBC_ symbol version in any archive
 toolchain: Alpine GCC 15.2.0, musl 1.2.6, sysroot /
 pkg-config: libavutil.pc declares -lva-drm -lva

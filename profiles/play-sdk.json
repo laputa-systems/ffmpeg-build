@@ -81,7 +81,9 @@
       "platform": "macos",
       "arch": "aarch64",
       "deployment_target": "27.0",
-      "cpu_baseline": "arm64",
+      "cpu_flags": [
+        "-mcpu=apple-m1"
+      ],
       "configure_flags": [
         "--enable-videotoolbox"
       ],
@@ -110,7 +112,12 @@
     "x86_64-unknown-linux-musl": {
       "platform": "linux",
       "arch": "x86_64",
-      "cpu_baseline": "x86-64",
+      "cpu_flags": [
+        "-march=x86-64-v3",
+        "-madx",
+        "-maes",
+        "-mpclmul"
+      ],
       "configure_flags": [
         "--enable-vaapi"
       ],
@@ -141,7 +148,9 @@
     "aarch64-unknown-linux-musl": {
       "platform": "linux",
       "arch": "aarch64",
-      "cpu_baseline": "armv8-a",
+      "cpu_flags": [
+        "-march=armv8-a+crypto"
+      ],
       "configure_flags": [
         "--enable-vaapi"
       ],
