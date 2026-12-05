@@ -26,16 +26,36 @@ class ProfileTests(unittest.TestCase):
             self.assertTrue(profile["targets"])
 
     def test_profiles_build_for_the_fleet_cpu_floor(self):
+        # Linux values follow -march=; macOS records Apple clang's default arm64 CPU, which is the floor.
         floor = {
-            ("linux", "x86_64"): ["-march=x86-64-v3", "-madx", "-maes", "-mpclmul"],
-            ("linux", "aarch64"): ["-march=armv8-a+crypto"],
-            ("macos", "aarch64"): ["-mcpu=apple-m1"],
+            ("linux", "x86_64"): "x86-64-v3 -madx -maes -mpclmul",
+            ("linux", "aarch64"): "armv8-a+crypto",
+            ("macos", "aarch64"): "apple-m1",
         }
         for name in ("play-sdk", "tools", "runtime", "fixtures"):
             profile, _ = build.load_profile(name)
             for target, config in profile["targets"].items():
                 with self.subTest(profile=name, target=target):
-                    self.assertEqual(config["cpu_flags"], floor[config["platform"], config["arch"]])
+                    self.assertEqual(config["cpu_baseline"], floor[config["platform"], config["arch"]])
+
+    def test_x86_floor_flags_reach_configure_and_audit_as_one_baseline(self):
+        scratch = ROOT / ".work/tmp"
+        scratch.mkdir(parents=True, exist_ok=True)
+        config = {"platform": "linux", "arch": "x86_64", "cpu_baseline": "x86-64-v3 -madx -maes -mpclmul"}
+        profile = {"profile": "play-sdk", "artifact": "sdk", "license": "lgpl", "components": {"protocols": ["file"]},
+                   "targets": {"x86_64-unknown-linux-musl": config}}
+        work = pathlib.Path("/fixture/job")
+        arguments = build.configure_args_for(profile, "x86_64-unknown-linux-musl", work, work / "deps", {})
+        self.assertIn("--extra-cflags=-O2 -fPIC -march=x86-64-v3 -madx -maes -mpclmul -I../deps/include", arguments)
+        with tempfile.TemporaryDirectory(dir=scratch) as directory:
+            work = pathlib.Path(directory)
+            (work / "config.h").write_text("#define ARCH_X86_64 1\n", encoding="utf-8")
+            for flags, reached in (("-O2 -fPIC -march=x86-64-v3 -madx -maes -mpclmul -I../deps/include", True),
+                                   ("-O2 -fPIC -march=x86-64-v3 -I../deps/include", False)):
+                with self.subTest(flags=flags):
+                    case = mock.Mock()
+                    build.audit_linux_config(case, config, work, f"CFLAGS={flags}\n")
+                    case.assert_any_call("CPU baseline -march=x86-64-v3 -madx -maes -mpclmul", reached)
 
     def test_profile_admission_reports_nonobjects_and_unreadable_files(self):
         build.TMP_ROOT.mkdir(parents=True, exist_ok=True)
@@ -256,21 +276,23 @@ class StageAuditPolicyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=scratch) as directory:
             work = pathlib.Path(directory)
             path = work / "config.h"
-            config = {"arch": "aarch64", "cpu_flags": ["-march=armv8-a+crypto"]}
+            config = {"arch": "aarch64", "cpu_baseline": "armv8-a+crypto"}
             path.write_text("#define ARCH_AARCH64 1\n", encoding="utf-8")
             case = mock.Mock()
             build.audit_linux_config(case, config, work, "CFLAGS=-march=armv8-a+crypto\nUNRELATED=-march=native\n")
             self.assertEqual(case.call_args_list, [
                 mock.call("FFmpeg configured for aarch64", True),
                 mock.call("no host-specific CPU flags", True, ""),
+                mock.call("CPU baseline -march=armv8-a+crypto", True),
             ])
             path.write_text("#define ARCH_X86_64 1\n", encoding="utf-8")
             case.reset_mock()
-            build.audit_linux_config(case, config, work, "CFLAGS=-mcpu=native -m64 -mavx2\n")
+            build.audit_linux_config(case, config, work, "CFLAGS=-mcpu=native -m64 -mavx2 -march=armv8-a\n")
             self.assertEqual(case.call_args_list, [
                 mock.call("FFmpeg configured for aarch64", False),
                 mock.call("no host-specific CPU flags", False,
                           "host-specific -march/-mcpu/-mtune=native; x86 code-generation flag on aarch64"),
+                mock.call("CPU baseline -march=armv8-a+crypto", False),
             ])
         self.assertEqual(build.host_cpu_flag_problems("CFLAGS=-mcpu=native\nCXXFLAGS=-mavx2\n", "x86_64"),
                          ["host-specific -march/-mcpu/-mtune=native"])
@@ -402,10 +424,10 @@ class ToolchainInputTests(unittest.TestCase):
                     mock.patch.object(build, "musl_version", return_value="1.2.6") as musl,
                 ):
                     path_module.Path.return_value = release_file
-                    result = build.platform_toolchain({"platform": "linux", "cpu_flags": ["-march=x86-64-v3", "-madx"]})
+                    result = build.platform_toolchain({"platform": "linux", "cpu_baseline": "x86-64-v3 -madx -maes -mpclmul"})
                 path_module.Path.assert_called_once_with("/etc/alpine-release")
                 self.assertEqual(result, {
-                    "host": "Linux-fixture", "cpu_baseline": "-march=x86-64-v3 -madx", "deployment_target": "",
+                    "host": "Linux-fixture", "cpu_baseline": "x86-64-v3 -madx -maes -mpclmul", "deployment_target": "",
                     "cc": "GCC fixture", "sdk": "alpine", "sysroot": expected_sysroot or "/",
                     "sdk_version": "3.24.2" if present else "", "libc": "musl 1.2.6",
                 })
@@ -456,7 +478,7 @@ class ConfigureContractTests(unittest.TestCase):
             "profile": "tools", "artifact": "tools", "license": "gpl",
             "components": {"decoders": ["mov_text"], "protocols": ["file"], "indevs": ["lavfi"]},
             "targets": {"aarch64-unknown-linux-musl": {
-                "platform": "linux", "arch": "aarch64", "cpu_flags": ["-march=armv8-a+crypto"],
+                "platform": "linux", "arch": "aarch64", "cpu_baseline": "armv8-a+crypto",
                 "cc": "compiler-fixture", "external_libraries": ["x264", "dav1d"],
                 "configure_flags": ["--disable-debug"],
             }},
@@ -476,7 +498,7 @@ class ConfigureContractTests(unittest.TestCase):
 
     def test_macos_sdk_and_runtime_use_the_selected_sysroot_and_deployment_target(self):
         triple = "aarch64-apple-darwin"
-        config = {"platform": "macos", "arch": "aarch64", "deployment_target": "16.0", "cpu_flags": ["-mcpu=apple-m1"]}
+        config = {"platform": "macos", "arch": "aarch64", "deployment_target": "16.0"}
         work = pathlib.Path("/fixture/job")
         dependencies = pathlib.Path("/fixture/prefix")
         toolchain = {"sysroot": "/sdk"}
@@ -500,7 +522,7 @@ class ConfigureContractTests(unittest.TestCase):
                     "--prefix=/opt/ffmpeg-build", *linkage, "--disable-programs", *extra,
                     "--disable-doc", "--disable-network", "--disable-avdevice", "--disable-autodetect",
                     "--disable-everything", "--enable-zlib", "--enable-pic", "--cc=cc", "--sysroot=/sdk",
-                    "--extra-cflags=-O2 -fPIC -mmacosx-version-min=16.0 -mcpu=apple-m1 -I../../prefix/include",
+                    "--extra-cflags=-O2 -fPIC -mmacosx-version-min=16.0 -I../../prefix/include",
                     "--extra-ldflags=-mmacosx-version-min=16.0 -L../../prefix/lib", *loader, "--enable-protocol=file",
                 ])
         del config["deployment_target"]
@@ -1357,7 +1379,7 @@ class StageTests(unittest.TestCase):
         }}
         config = build.target_config(profile, target)
         config["system_libraries"] = ["fixture-system"]
-        toolchain = {"cc": "fixture clang", "sysroot": "/", "cpu_baseline": " ".join(config["cpu_flags"]), "libc": "musl 1.2.6"}
+        toolchain = {"cc": "fixture clang", "sysroot": "/", "cpu_baseline": config["cpu_baseline"], "libc": "musl 1.2.6"}
         build_root = pathlib.Path(self.temp.name) / "build"
         ffmpeg = build_root / target / "tools" / "ffmpeg"
         config_mak = ffmpeg / "ffbuild" / "config.mak"
@@ -1371,7 +1393,7 @@ class StageTests(unittest.TestCase):
         effective_config = "--disable-network --enable-avdevice"
         good_config = (
             f"FFMPEG_CONFIGURATION={effective_config}\nCONFIG_ZLIB=yes\nCONFIG_GPL=yes\n"
-            f"CFLAGS=-fPIC {' '.join(config['cpu_flags'])}\n"
+            f"CFLAGS=-fPIC -march={config['cpu_baseline']}\n"
         )
         with (
             mock.patch.object(build, "load_profile", return_value=(profile, path)),
@@ -1420,7 +1442,7 @@ class StageTests(unittest.TestCase):
                  ["network disabled in configure", "manifest effective configure"]),
                 (valid, good_config.replace(" -march=", " -flto -march="), good_components, ["no LTO flags"]),
                 (valid, good_config.replace("-march=armv8-a+crypto", "-march=armv8-a"), good_components,
-                 ["CPU floor -march=armv8-a+crypto"]),
+                 ["CPU baseline -march=armv8-a+crypto"]),
                 (valid, good_config.replace("CONFIG_ZLIB=yes", "CONFIG_ZLIB=no"), good_components, ["zlib enabled"]),
                 (valid, good_config.replace("CFLAGS=-fPIC ", "CFLAGS="), good_components, ["PIC enabled"]),
                 (valid, good_config.replace("CONFIG_GPL=yes", "CONFIG_GPL=no"), good_components,
@@ -1910,7 +1932,7 @@ class StageTests(unittest.TestCase):
         profile, profile_path = build.load_profile("runtime")
         profile = profile | {"components": {"protocols": ["file"]}}
         config = build.target_config(profile, target)
-        toolchain = {"cc": "fixture clang", "sysroot": "/", "cpu_baseline": " ".join(config["cpu_flags"]), "libc": "musl 1.2.6"}
+        toolchain = {"cc": "fixture clang", "sysroot": "/", "cpu_baseline": config["cpu_baseline"], "libc": "musl 1.2.6"}
         build_root = pathlib.Path(self.temp.name) / "build"
         with (
             mock.patch.object(build, "load_profile", return_value=(profile, profile_path)),
@@ -1942,7 +1964,7 @@ class StageTests(unittest.TestCase):
             configuration = "--disable-network"
             config_text = (
                 f"FFMPEG_CONFIGURATION={configuration}\nCONFIG_ZLIB=yes\nCONFIG_GPL=yes\n"
-                f"CFLAGS=-fPIC {' '.join(config['cpu_flags'])}\n"
+                f"CFLAGS=-fPIC -march={config['cpu_baseline']}\n"
             )
             manifest_file = self.write_package_stage(target, "e" * 40, "runtime")
             manifest = json.loads(manifest_file.read_text()) | {
@@ -1998,7 +2020,7 @@ class StageTests(unittest.TestCase):
         profile, profile_path = build.load_profile("play-sdk")
         profile = profile | {"components": {"protocols": ["file"]}}
         config = build.target_config(profile, target)
-        toolchain = {"cc": "fixture clang", "sysroot": "/", "cpu_baseline": " ".join(config["cpu_flags"])}
+        toolchain = {"cc": "fixture clang", "sysroot": "/", "cpu_baseline": config["cpu_baseline"]}
         build_root = pathlib.Path(self.temp.name) / "build"
         with (
             mock.patch.object(build, "load_profile", return_value=(profile, profile_path)),
@@ -2013,7 +2035,7 @@ class StageTests(unittest.TestCase):
             config_mak = ffmpeg / "ffbuild" / "config.mak"
             config_mak.parent.mkdir(parents=True)
             configuration = "--disable-network"
-            config_mak.write_text(f"FFMPEG_CONFIGURATION={configuration}\nCONFIG_ZLIB=yes\nCFLAGS=-fPIC -mcpu=apple-m1\n")
+            config_mak.write_text(f"FFMPEG_CONFIGURATION={configuration}\nCONFIG_ZLIB=yes\nCFLAGS=-fPIC\n")
             header = (
                 "#define CONFIG_FILE_PROTOCOL 1\n"
                 "#define CONFIG_H264_VIDEOTOOLBOX_HWACCEL 1\n"

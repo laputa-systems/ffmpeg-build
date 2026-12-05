@@ -348,7 +348,7 @@ def musl_version():
 def platform_toolchain(config):
     info = {
         "host": platform.platform(),
-        "cpu_baseline": " ".join(config.get("cpu_flags", [])),
+        "cpu_baseline": config.get("cpu_baseline", ""),
         "deployment_target": config.get("deployment_target", ""),
     }
     cc = config.get("cc", "cc")
@@ -410,7 +410,7 @@ def configure_args_for(profile, target, build_dir, deps, toolchain):
         extra_ldflags.append(f"-mmacosx-version-min={target_version}")
     else:
         args.append(f"--arch={config['arch']}")
-    extra_cflags.extend(cpu_flags(config, target))
+        extra_cflags.append(f"-march={config['cpu_baseline']}")
     relative_deps = os.path.relpath(deps, build_dir / "ffmpeg")
     extra_cflags.append(f"-I{relative_deps}/include")
     extra_ldflags.append(f"-L{relative_deps}/lib")
@@ -426,14 +426,6 @@ def configure_args_for(profile, target, build_dir, deps, toolchain):
         for name in names:
             args.append(f"{option}={configure_component(category, name)}")
     return args
-
-
-def cpu_flags(config, target):
-    # The fleet CPU floor; FFmpeg's assembly still selects newer instruction sets at run time.
-    flags = config.get("cpu_flags")
-    if not flags:
-        fail(f"target {target} lacks cpu_flags")
-    return flags
 
 
 def avdevice_args(requested):
@@ -480,7 +472,8 @@ def dep_env(config, deps, toolchain):
         ldflags.extend(["-isysroot", toolchain["sdk"]])
         ldflags.append(f"-mmacosx-version-min={config['deployment_target']}")
         env["MACOSX_DEPLOYMENT_TARGET"] = config["deployment_target"]
-    cflags.extend(config["cpu_flags"])
+    else:
+        cflags.append(f"-march={config['cpu_baseline']}")
     env["CFLAGS"] = " ".join(cflags)
     env["CXXFLAGS"] = env["CFLAGS"]
     env["LDFLAGS"] = " ".join(ldflags)
@@ -1542,7 +1535,6 @@ def audit(target, profile_name):
         "--enable-pic" in args and re.search(r"-fPIC\b|-fpic\b", config_mak) is not None,
     )
     case("no LTO flags", "-flto" not in config_mak)
-    audit_cpu_flags(case, config, config_mak)
     if config["platform"] == "linux":
         audit_linux_config(case, config, ffmpeg_build, config_mak)
 
@@ -1590,12 +1582,10 @@ def audit_linux_config(case, config, ffmpeg_build, config_mak):
     )
     problems = host_cpu_flag_problems(config_mak, arch)
     case("no host-specific CPU flags", not problems, "; ".join(problems))
-
-
-def audit_cpu_flags(case, config, config_mak):
-    flags = " ".join(COMPILE_FLAG_VARIABLES.findall(config_mak)).split()
-    missing = [flag for flag in config["cpu_flags"] if flag not in flags]
-    case(f"CPU floor {' '.join(config['cpu_flags'])}", not missing, f"missing: {missing}")
+    case(
+        f"CPU baseline -march={config['cpu_baseline']}",
+        f"-march={config['cpu_baseline']}" in " ".join(COMPILE_FLAG_VARIABLES.findall(config_mak)),
+    )
 
 
 def audit_sdk(case, target, profile_name, config, stage, version):

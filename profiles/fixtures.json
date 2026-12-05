@@ -178,12 +178,7 @@
     "x86_64-unknown-linux-musl": {
       "platform": "linux",
       "arch": "x86_64",
-      "cpu_flags": [
-        "-march=x86-64-v3",
-        "-madx",
-        "-maes",
-        "-mpclmul"
-      ],
+      "cpu_baseline": "x86-64-v3 -madx -maes -mpclmul",
       "configure_flags": [],
       "components": {},
       "frameworks": [],
@@ -218,9 +213,7 @@
     "aarch64-unknown-linux-musl": {
       "platform": "linux",
       "arch": "aarch64",
-      "cpu_flags": [
-        "-march=armv8-a+crypto"
-      ],
+      "cpu_baseline": "armv8-a+crypto",
       "configure_flags": [],
       "components": {},
       "frameworks": [],
