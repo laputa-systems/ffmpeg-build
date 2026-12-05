@@ -29,6 +29,12 @@ class MutationSelectionTests(unittest.TestCase):
         with redirect_stderr(io.StringIO()):
             self.assertEqual(selection.select({"build.py": "M"}, {"build.py": (old, new)}), expected)
 
+    def test_a_va_library_build_change_selects_the_va_scope(self):
+        old = b"def build_libva():\n    return 0\n\n\ndef audit_tools():\n    return 0\n"
+        new = old.replace(b"def build_libva():\n    return 0", b"def build_libva():\n    return 1")
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(selection.select({"build.py": "M"}, {"build.py": (old, new)}), ["va-libraries"])
+
     def test_documentation_paths_have_no_selected_scope(self):
         with redirect_stderr(io.StringIO()) as log:
             self.assertEqual(selection.select({"README.md": "M", "tests/README.md": "A"}, {}), [])

@@ -3550,5 +3550,67 @@ class StaticPkgConfigTests(unittest.TestCase):
         config_mak = "CONFIG_LIBX264=yes\nCONFIG_LIBX264_HDR10=yes\nCONFIG_LIBX264_ENCODER=yes\n"
         self.assertEqual(build.parse_external_libraries(config_mak), ["x264"])
 
+
+class VaLibraryBuildTests(unittest.TestCase):
+    def setUp(self):
+        self.source = pathlib.Path("/src/libva")
+        self.build_dir = pathlib.Path("/work/build/libva")
+        self.prefix = pathlib.Path("/deps")
+
+    def build_commands(self, builder, platform, env):
+        with mock.patch.object(build, "run") as run:
+            builder("source", self.source, self.build_dir, self.prefix, env, {"platform": platform})
+        return run.call_args_list
+
+    def test_libdrm_builds_a_static_position_independent_library_on_linux(self):
+        env = {"PATH": "/toolchain/bin"}
+        self.assertEqual(
+            self.build_commands(build.build_libdrm, "linux", env),
+            [
+                mock.call(
+                    [
+                        "meson", "setup", "/work/build/libva", "/src/libva", "--prefix=/deps",
+                        "--libdir=lib", "--buildtype=release", "--default-library=static",
+                        "--auto-features=disabled", "-Db_staticpic=true", "-Dtests=false",
+                    ],
+                    env=env,
+                ),
+                mock.call(["ninja", "-C", "/work/build/libva", "install"], env=env),
+            ],
+        )
+
+    def test_libva_builds_a_shared_library_that_finds_its_siblings_on_linux(self):
+        env = {"PATH": "/toolchain/bin", "LDFLAGS": "-L/toolchain/lib"}
+        stack = build.MUSL_THREAD_STACK_BYTES
+        commands = self.build_commands(build.build_libva, "linux", env)
+        build_env = {"PATH": "/toolchain/bin", "LDFLAGS": f"-Wl,-rpath,$ORIGIN -Wl,-z,stack-size={stack}"}
+        self.assertEqual(
+            commands,
+            [
+                mock.call(
+                    [
+                        "meson", "setup", "/work/build/libva", "/src/libva", "--prefix=/deps",
+                        "--libdir=lib", "--buildtype=release", "-Dprefer_static=true",
+                        "--sysconfdir=/etc", "-Ddriverdir=/usr/lib/dri", "-Dwith_x11=no", "-Dwith_glx=no",
+                        "-Dwith_wayland=no", "-Dwith_win32=no",
+                    ],
+                    env=build_env,
+                ),
+                mock.call(["ninja", "-C", "/work/build/libva", "install"], env=build_env),
+            ],
+        )
+        self.assertEqual(env["LDFLAGS"], "-L/toolchain/lib")
+        self.assertEqual(stack, 2 * 1024 * 1024)
+
+    def test_va_libraries_are_built_only_on_linux(self):
+        for builder in (build.build_libdrm, build.build_libva):
+            with self.subTest(builder=builder.__name__):
+                self.assertEqual(self.build_commands(builder, "macos", {}), [])
+
+    def test_va_libraries_are_registered_as_dependency_builders(self):
+        self.assertIs(build.DEPENDENCY_BUILDERS["libdrm"], build.build_libdrm)
+        self.assertIs(build.DEPENDENCY_BUILDERS["libva"], build.build_libva)
+
+
 if __name__ == "__main__":
     unittest.main()

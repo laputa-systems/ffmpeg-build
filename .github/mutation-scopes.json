@@ -978,5 +978,14 @@
       ]
     },
     "total": 240
+  },
+  "va-libraries": {
+    "source_sha256": "9ec43b7d73aafc1c5d34818d54025523073a3b8ab11d59e9f1e0e593d3d6f477",
+    "survivors": {
+      "ubuntu-26.04": [],
+      "ubuntu-26.04-arm": [],
+      "xcode-27": []
+    },
+    "total": 94
   }
 }
