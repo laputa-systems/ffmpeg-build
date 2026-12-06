@@ -92,8 +92,6 @@ class ShimFixture:
 
 class VendoredShimTest(unittest.TestCase):
     def setUp(self):
-        if os.name == "nt":
-            self.skipTest("the buildlib bootstrap is a POSIX sh script")
         root = REPO_ROOT / ".work" / "tmp"
         root.mkdir(parents=True, exist_ok=True)
         self.scratch = tempfile.TemporaryDirectory(dir=root)
