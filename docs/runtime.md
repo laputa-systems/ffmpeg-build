@@ -15,7 +15,7 @@ python3 build.py package --target x86_64-unknown-linux-musl --profile runtime
 scripts/linux-qualify.sh dist/ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz
 ```
 
-On Linux, `scripts/linux-build.sh` runs `build` and `audit` in the `build` image, then checks `ffmpeg -version` on Ubuntu 26.04 with only the distribution musl package installed. It also runs `tests/tools-workflows.sh` in the `runtime-libva` image: a clean Alpine with `bash`, `file`, `python3`, and the system `libva`, with the prefix mounted read-only and no `/work`. `scripts/linux-qualify.sh` qualifies runtime archives in the `build` image, because the consumer check needs a compiler.
+On Linux, `scripts/linux-build.sh` runs `build` and `audit` in the `build` image, then checks `ffmpeg -version` on Ubuntu 26.04 with only the distribution musl package installed. It also runs `tests/tools-workflows.sh` in the `runtime-libva` image: the fleet Alpine root (no OpenSSL) with `bash`, `file`, the owned-tools CPython, and the system `libva`, with the prefix mounted read-only and no `/work`. `scripts/linux-qualify.sh` qualifies runtime archives in the `build` image, because the consumer check needs a compiler.
 
 ## Components
 
