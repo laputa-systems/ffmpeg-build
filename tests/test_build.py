@@ -25,6 +25,38 @@ class ProfileTests(unittest.TestCase):
             profile, _ = build.load_profile(name)
             self.assertTrue(profile["targets"])
 
+    def test_profiles_build_for_the_fleet_cpu_floor(self):
+        # Linux values follow -march=; macOS records Apple clang's default arm64 CPU, which is the floor.
+        floor = {
+            ("linux", "x86_64"): "x86-64-v3 -madx -maes -mpclmul",
+            ("linux", "aarch64"): "armv8-a+crypto",
+            ("macos", "aarch64"): "apple-m1",
+        }
+        for name in ("play-sdk", "tools", "runtime", "fixtures"):
+            profile, _ = build.load_profile(name)
+            for target, config in profile["targets"].items():
+                with self.subTest(profile=name, target=target):
+                    self.assertEqual(config["cpu_baseline"], floor[config["platform"], config["arch"]])
+
+    def test_x86_floor_flags_reach_configure_and_audit_as_one_baseline(self):
+        scratch = ROOT / ".work/tmp"
+        scratch.mkdir(parents=True, exist_ok=True)
+        config = {"platform": "linux", "arch": "x86_64", "cpu_baseline": "x86-64-v3 -madx -maes -mpclmul"}
+        profile = {"profile": "play-sdk", "artifact": "sdk", "license": "lgpl", "components": {"protocols": ["file"]},
+                   "targets": {"x86_64-unknown-linux-musl": config}}
+        work = pathlib.Path("/fixture/job")
+        arguments = build.configure_args_for(profile, "x86_64-unknown-linux-musl", work, work / "deps", {})
+        self.assertIn("--extra-cflags=-O2 -fPIC -march=x86-64-v3 -madx -maes -mpclmul -I../deps/include", arguments)
+        with tempfile.TemporaryDirectory(dir=scratch) as directory:
+            work = pathlib.Path(directory)
+            (work / "config.h").write_text("#define ARCH_X86_64 1\n", encoding="utf-8")
+            for flags, reached in (("-O2 -fPIC -march=x86-64-v3 -madx -maes -mpclmul -I../deps/include", True),
+                                   ("-O2 -fPIC -march=x86-64-v3 -I../deps/include", False)):
+                with self.subTest(flags=flags):
+                    case = mock.Mock()
+                    build.audit_linux_config(case, config, work, f"CFLAGS={flags}\n")
+                    case.assert_any_call("CPU baseline -march=x86-64-v3 -madx -maes -mpclmul", reached)
+
     def test_profile_admission_reports_nonobjects_and_unreadable_files(self):
         build.TMP_ROOT.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=build.TMP_ROOT) as directory:
@@ -156,7 +188,7 @@ class ProfileTests(unittest.TestCase):
 
     def test_host_cpu_flags_only_in_compile_variables(self):
         config_mak = (
-            "CFLAGS=-O2 -march=armv8-a\n"
+            "CFLAGS=-O2 -march=armv8-a+crypto\n"
             "NVCCFLAGS=--cuda-gpu-arch=sm_30 -m64\n"
         )
         self.assertEqual(build.host_cpu_flag_problems(config_mak, "aarch64"), [])
@@ -244,23 +276,23 @@ class StageAuditPolicyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=scratch) as directory:
             work = pathlib.Path(directory)
             path = work / "config.h"
-            config = {"arch": "aarch64", "cpu_baseline": "armv8-a"}
+            config = {"arch": "aarch64", "cpu_baseline": "armv8-a+crypto"}
             path.write_text("#define ARCH_AARCH64 1\n", encoding="utf-8")
             case = mock.Mock()
-            build.audit_linux_config(case, config, work, "CFLAGS=-march=armv8-a\nUNRELATED=-march=native\n")
+            build.audit_linux_config(case, config, work, "CFLAGS=-march=armv8-a+crypto\nUNRELATED=-march=native\n")
             self.assertEqual(case.call_args_list, [
                 mock.call("FFmpeg configured for aarch64", True),
                 mock.call("no host-specific CPU flags", True, ""),
-                mock.call("CPU baseline -march=armv8-a", True),
+                mock.call("CPU baseline -march=armv8-a+crypto", True),
             ])
             path.write_text("#define ARCH_X86_64 1\n", encoding="utf-8")
             case.reset_mock()
-            build.audit_linux_config(case, config, work, "CFLAGS=-mcpu=native -m64 -mavx2\n")
+            build.audit_linux_config(case, config, work, "CFLAGS=-mcpu=native -m64 -mavx2 -march=armv8-a\n")
             self.assertEqual(case.call_args_list, [
                 mock.call("FFmpeg configured for aarch64", False),
                 mock.call("no host-specific CPU flags", False,
                           "host-specific -march/-mcpu/-mtune=native; x86 code-generation flag on aarch64"),
-                mock.call("CPU baseline -march=armv8-a", False),
+                mock.call("CPU baseline -march=armv8-a+crypto", False),
             ])
         self.assertEqual(build.host_cpu_flag_problems("CFLAGS=-mcpu=native\nCXXFLAGS=-mavx2\n", "x86_64"),
                          ["host-specific -march/-mcpu/-mtune=native"])
@@ -392,10 +424,10 @@ class ToolchainInputTests(unittest.TestCase):
                     mock.patch.object(build, "musl_version", return_value="1.2.6") as musl,
                 ):
                     path_module.Path.return_value = release_file
-                    result = build.platform_toolchain({"platform": "linux", "cpu_baseline": "x86-64-v2"})
+                    result = build.platform_toolchain({"platform": "linux", "cpu_baseline": "x86-64-v3 -madx -maes -mpclmul"})
                 path_module.Path.assert_called_once_with("/etc/alpine-release")
                 self.assertEqual(result, {
-                    "host": "Linux-fixture", "cpu_baseline": "x86-64-v2", "deployment_target": "",
+                    "host": "Linux-fixture", "cpu_baseline": "x86-64-v3 -madx -maes -mpclmul", "deployment_target": "",
                     "cc": "GCC fixture", "sdk": "alpine", "sysroot": expected_sysroot or "/",
                     "sdk_version": "3.24.2" if present else "", "libc": "musl 1.2.6",
                 })
@@ -446,7 +478,7 @@ class ConfigureContractTests(unittest.TestCase):
             "profile": "tools", "artifact": "tools", "license": "gpl",
             "components": {"decoders": ["mov_text"], "protocols": ["file"], "indevs": ["lavfi"]},
             "targets": {"aarch64-unknown-linux-musl": {
-                "platform": "linux", "arch": "aarch64", "cpu_baseline": "armv8-a",
+                "platform": "linux", "arch": "aarch64", "cpu_baseline": "armv8-a+crypto",
                 "cc": "compiler-fixture", "external_libraries": ["x264", "dav1d"],
                 "configure_flags": ["--disable-debug"],
             }},
@@ -459,7 +491,7 @@ class ConfigureContractTests(unittest.TestCase):
             "--disable-doc", "--disable-network", "--enable-avdevice", "--enable-gpl",
             "--disable-autodetect", "--disable-everything", "--enable-libx264", "--enable-libdav1d",
             "--enable-zlib", "--enable-pic", "--cc=compiler-fixture", "--arch=aarch64",
-            "--extra-cflags=-O2 -fPIC -march=armv8-a -I../deps/include", "--extra-ldflags=-L../deps/lib",
+            "--extra-cflags=-O2 -fPIC -march=armv8-a+crypto -I../deps/include", "--extra-ldflags=-L../deps/lib",
             "--extra-ldexeflags=-static-pie -Wl,-z,stack-size=2097152", "--disable-debug",
             "--enable-decoder=movtext", "--enable-protocol=file", "--enable-indev=lavfi",
         ])
@@ -1409,6 +1441,8 @@ class StageTests(unittest.TestCase):
                 (valid, good_config.replace("--disable-network ", ""), good_components,
                  ["network disabled in configure", "manifest effective configure"]),
                 (valid, good_config.replace(" -march=", " -flto -march="), good_components, ["no LTO flags"]),
+                (valid, good_config.replace("-march=armv8-a+crypto", "-march=armv8-a"), good_components,
+                 ["CPU baseline -march=armv8-a+crypto"]),
                 (valid, good_config.replace("CONFIG_ZLIB=yes", "CONFIG_ZLIB=no"), good_components, ["zlib enabled"]),
                 (valid, good_config.replace("CFLAGS=-fPIC ", "CFLAGS="), good_components, ["PIC enabled"]),
                 (valid, good_config.replace("CONFIG_GPL=yes", "CONFIG_GPL=no"), good_components,
