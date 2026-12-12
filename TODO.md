@@ -1,5 +1,5 @@
 Prefix: FFB
-Next: 12
+Next: 14
 
 ### FFB-1 · P3 · tools and runtime cannot encode WebP thumbnails
 
@@ -62,4 +62,22 @@ Next: 12
 - **Problem:** The provenance-verified macOS installation returned success for `ffmpeg -version`, `ffprobe -version` with stdout on a pseudoterminal. Its version response lacked the exact owned maintainer line. The redirected response also had no footer. Terminal version output is a support discovery path.
 - **Recommendation:** Implement both `--version` and the `version` subcommand. Show the same maintainer footer once in both terminal responses. Preserve the existing redirected and structured version formats. Keep `-v` as an alias only where it already means version, and preserve verbose or other meanings elsewhere. Test both required forms on a PTY and under capture.
 - **Fix with:** none
+- **Effort:** S
+
+### FFB-12 · P3 · tools cannot encode GIF
+
+- **Area:** Profiles / Consumers
+- **Where:** profiles/tools.json; profiles/runtime.json; docs/tools-profile.md (component table); tests/tools-workflows.sh
+- **Problem:** The usr-installed tools ffmpeg (release-8a1c188ac09b1bdd662386321f25a9f6120229a9, FFmpeg 9.0.2, `which.py ffmpeg --json` status owned) has no GIF support: `ffmpeg -hide_banner -h encoder=gif` prints "no encoders for it are available", `-h muxer=gif` prints "Unknown format 'gif'", and `-h filter=palettegen` / `-h filter=paletteuse` print "Unknown filter". A palette-based GIF encode fails with "Unrecognized option 'gifflags'" only because the encoder is absent. A wrapper that downloads a video with yt-dlp and encodes a lean GIF (palettegen/paletteuse, hqdn3d denoise) therefore falls back to Homebrew's full ffmpeg. FFB-6, which first recorded this on 2026-12-03 (ffmpeg-build PR #95), closed with the toolbox components only.
+- **Recommendation:** Add the gif encoder and muxer and the palettegen and paletteuse filters (all internal, LGPL) to tools, exercise a two-pass palette encode in tests/tools-workflows.sh, and record the components in docs/tools-profile.md. Accept: `ffmpeg -h encoder=gif`, `-h muxer=gif`, `-h filter=palettegen` and `-h filter=paletteuse` succeed on the installed tools pair, and it encodes an animated GIF from an mp4 with the two-pass palette filter graph.
+- **Fix with:** reference-parity
+- **Effort:** S
+
+### FFB-13 · P2 · x86_64 Linux release fails at dav1d since the gluon adoption
+
+- **Area:** Build / Release
+- **Where:** sources.lock.json and docker/Dockerfile (owned gluon pin); branch `fix/dav1d-nasm-linux` (`.github/workflows/linux-build.yml`)
+- **Problem:** The x86_64 Linux release build fails in dav1d's setup: gluon's Meson dropped the subdirectory of `generator.process()` outputs, so compile edges wait on `cpuid.obj` at the build root, which no edge makes. dav1d assembles its x86 sources with a NASM generator, so only x86_64 Linux hits it.
+- **Recommendation:** The fix merged in laputa-systems/gluon#90. Release gluon from main, move this repository's gluon pin to that release, and merge the parked `fix/dav1d-nasm-linux` workflow so a real x86_64 play-sdk build guards it. Accept: that workflow and the x86_64 Linux release build pass.
+- **Fix with:** root-cause
 - **Effort:** S
