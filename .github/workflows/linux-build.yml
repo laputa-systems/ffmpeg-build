@@ -1,0 +1,56 @@
+name: linux-build
+
+# Builds the play-sdk profile for x86_64 Linux in the pinned build image on
+# changes to its inputs. x86_64 is the target where dav1d assembles NASM
+# sources through Meson generators, which only a real Linux build exercises.
+on:
+  pull_request:
+    paths:
+      - build.py
+      - sources.lock.json
+      - profiles/**
+      - patches/**
+      - docker/**
+      - scripts/linux-*.sh
+      - .github/workflows/linux-build.yml
+  push:
+    branches: [main]
+    paths:
+      - build.py
+      - sources.lock.json
+      - profiles/**
+      - patches/**
+      - docker/**
+      - scripts/linux-*.sh
+      - .github/workflows/linux-build.yml
+
+permissions: {}
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.head_ref || github.run_id }}"
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  play-sdk:
+    name: play-sdk (x86_64-unknown-linux-musl)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Cache sources
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .work/cache/sources
+          key: ffmpeg-sources-play-sdk-x86_64-${{ hashFiles('sources.lock.json', 'profiles/play-sdk.json') }}
+
+      - name: Build and audit play-sdk
+        run: scripts/linux-build.sh x86_64-unknown-linux-musl play-sdk
