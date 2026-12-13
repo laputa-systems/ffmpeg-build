@@ -119,6 +119,7 @@ BUNDLED_LIBRARIES = {
     "dav1d": "libdav1d.a",
     "zlib": "libz.a",
     "x265": "libx265.a",
+    "webp": "libwebp.a",
 }
 
 NETWORK_PROTOCOLS = {
@@ -1989,7 +1990,7 @@ def ffmpeg_hwaccel_types(text):
 RUNTIME_HWACCEL_TYPES = {"linux": {"vaapi"}, "macos": {"videotoolbox"}}
 
 BUNDLED_SYMBOL = re.compile(
-    r"_?(?:dav1d_\w*|inflate\w*|deflate\w*|zlibVersion|zError|crc32\w*|adler32\w*|"
+    r"_?(?:dav1d_\w*|WebP\w*|SharpYuv\w*|VP8\w*|inflate\w*|deflate\w*|zlibVersion|zError|crc32\w*|adler32\w*|"
     r"compress\w*|uncompress\w*|gz[a-z]\w*|get_crc_table)\Z"
 )
 
@@ -2036,7 +2037,7 @@ def pc_problems(text):
             problems.append(f"absolute path in {line!r}")
         if line.startswith("Libs.private:") and value.strip():
             problems.append(f"static link flags {value.strip()!r}")
-        if line.startswith("Libs:") and re.search(r"(?:^|\s)-l(?:dav1d|z)(?:\s|$)", value):
+        if line.startswith("Libs:") and re.search(r"(?:^|\s)-l(?:dav1d|z|webp|sharpyuv)(?:\s|$)", value):
             problems.append(f"bundled library flag in {line!r}")
     return problems
 
@@ -2058,8 +2059,8 @@ def audit_runtime(case, config, stage, version, requested, resolved, manifest):
     )
     missing_headers = [path for path in headers if not (stage / path).is_file()]
     case("FFmpeg headers present", not missing_headers, f"missing: {missing_headers}")
-    bundled_headers = [path for path in ("include/dav1d", "include/zlib.h", "include/zconf.h") if (stage / path).exists()]
-    case("no dav1d or zlib headers", not bundled_headers, f"found: {bundled_headers}")
+    bundled_headers = [path for path in ("include/dav1d", "include/zlib.h", "include/zconf.h", "include/webp", "include/sharpyuv") if (stage / path).exists()]
+    case("no dav1d, zlib or libwebp headers", not bundled_headers, f"found: {bundled_headers}")
 
     files, links = stage_tree(stage)
     symlinks = symlink_problems(links, set(files))
@@ -2170,7 +2171,7 @@ def audit_runtime_elf(case, config, path, role, siblings):
         case(f"{name} interpreter is {MUSL_LOADER[config['arch']]}", found == MUSL_LOADER[config["arch"]], f"found {found!r}")
     else:
         leaks = bundled_symbol_exports(exported_symbols(output(["nm", "-D", "--defined-only", str(path)])))
-        case(f"{name} exports no dav1d or zlib symbols", not leaks, f"exports: {leaks[:10]}")
+        case(f"{name} exports no dav1d, zlib or libwebp symbols", not leaks, f"exports: {leaks[:10]}")
     case(f"{name} has no glibc symbol versions", b"GLIBC_" not in path.read_bytes())
 
 
@@ -2189,7 +2190,7 @@ def audit_runtime_macho(case, config, path, role, siblings):
     case(f"{name} code signature verifies", signature.returncode == 0, signature.stderr.strip())
     if role == "library":
         leaks = bundled_symbol_exports(exported_symbols(output(["nm", "-gU", str(path)])))
-        case(f"{name} exports no dav1d or zlib symbols", not leaks, f"exports: {leaks[:10]}")
+        case(f"{name} exports no dav1d, zlib or libwebp symbols", not leaks, f"exports: {leaks[:10]}")
 
 
 def package(target, profile_name):

@@ -1237,7 +1237,7 @@ class StageTests(unittest.TestCase):
 
     def test_missing_source_inventory_requires_all_profile_pins(self):
         profile, _ = build.load_profile("tools")
-        self.assertEqual(build.mismatched_source_pins({}, profile, build.load_sources()), ["ffmpeg", "dav1d", "zlib", "x265"])
+        self.assertEqual(build.mismatched_source_pins({}, profile, build.load_sources()), ["ffmpeg", "dav1d", "zlib", "x265", "webp"])
 
     def test_package_reports_incomplete_stage(self):
         target = "aarch64-apple-darwin"
@@ -1856,7 +1856,7 @@ class StageTests(unittest.TestCase):
                 [
                     "programs are ffmpeg and ffprobe",
                     "FFmpeg headers present",
-                    "no dav1d or zlib headers",
+                    "no dav1d, zlib or libwebp headers",
                     "symlinks are relative, inside lib/, and resolve",
                     "lib/ holds exactly the runtime libraries and their links",
                     "pkg-config files are the seven libraries",
@@ -1921,7 +1921,7 @@ class StageTests(unittest.TestCase):
             build.audit_runtime(audit.case, config, self.stage, "9.0.2", {}, {}, {"libraries": {}})
             self.assertEqual(audit.finish(), 1, stdout.getvalue())
         self.assertIn(
-            "FAIL audit: no dav1d or zlib headers: found: ['include/dav1d', 'include/zconf.h']",
+            "FAIL audit: no dav1d, zlib or libwebp headers: found: ['include/dav1d', 'include/zconf.h']",
             stdout.getvalue(),
         )
         self.assertIn("PASS audit: ffmpeg -protocols lists exactly the profile protocols", stdout.getvalue())
@@ -3207,6 +3207,10 @@ class BinaryInspectionTests(unittest.TestCase):
         nm = "0000000000001000 T avcodec_open2\n0000000000000000 A LIBAVCODEC_63\n0000000000002000 T dav1d_open\n0000000000003000 T inflateInit2_\n"
         self.assertEqual(build.bundled_symbol_exports(build.exported_symbols(nm)), ["dav1d_open", "inflateInit2_"])
         self.assertEqual(build.bundled_symbol_exports(["_av_malloc", "_swr_alloc", "_dav1d_version"]), ["_dav1d_version"])
+        self.assertEqual(
+            build.bundled_symbol_exports(["avcodec_open2", "WebPEncode", "_WebPMalloc", "SharpYuvConvert", "VP8LDecodeImage", "ff_vp8_decoder"]),
+            ["SharpYuvConvert", "VP8LDecodeImage", "WebPEncode", "_WebPMalloc"],
+        )
 
     def test_ffmpeg_listings(self):
         protocols = "Supported file protocols:\nInput:\n  fd\n  file\n  pipe\nOutput:\n  fd\n  file\n  pipe\n"
@@ -3296,7 +3300,7 @@ class RuntimeLinkAuditTests(unittest.TestCase):
                             ("fixture has no text relocations", valid),
                             ("fixture thread stack is 2097152 B", valid),
                             (f"fixture interpreter is {loader}" if role == "program" else
-                             "fixture exports no dav1d or zlib symbols", valid),
+                             "fixture exports no dav1d, zlib or libwebp symbols", valid),
                             ("fixture has no glibc symbol versions", valid),
                         ],
                     )
@@ -3310,7 +3314,7 @@ class RuntimeLinkAuditTests(unittest.TestCase):
                         if role == "program":
                             self.assertEqual(details[f"fixture interpreter is {loader}"], ("found None",))
                         else:
-                            self.assertEqual(details["fixture exports no dav1d or zlib symbols"], (f"exports: {leaked[:10]}",))
+                            self.assertEqual(details["fixture exports no dav1d, zlib or libwebp symbols"], (f"exports: {leaked[:10]}",))
                     self.assertTrue(all(call.args[0][-1] == str(self.binary) for call in inspect.call_args_list))
 
     def test_macho_checks_program_and_library_load_and_signature_contracts(self):
@@ -3355,7 +3359,7 @@ class RuntimeLinkAuditTests(unittest.TestCase):
                         "fixture code signature verifies",
                     ]
                     if role == "library":
-                        labels.append("fixture exports no dav1d or zlib symbols")
+                        labels.append("fixture exports no dav1d, zlib or libwebp symbols")
                     self.assertEqual(
                         [(call.args[0], bool(call.args[1])) for call in case.call_args_list],
                         [(label, valid) for label in labels],
@@ -3367,7 +3371,7 @@ class RuntimeLinkAuditTests(unittest.TestCase):
                         self.assertEqual(details[labels[2]], ("LC_RPATH ['/wrong']",))
                         self.assertEqual(details["fixture code signature verifies"], ("signature invalid",))
                         if role == "library":
-                            self.assertEqual(details["fixture exports no dav1d or zlib symbols"], (f"exports: {leaked[:10]}",))
+                            self.assertEqual(details["fixture exports no dav1d, zlib or libwebp symbols"], (f"exports: {leaked[:10]}",))
                     self.assertTrue(all(call.args[0][-1] == str(self.binary) for call in inspect.call_args_list))
                     sign.assert_called_once_with(
                         ["codesign", "--verify", "--strict", str(self.binary)], capture_output=True, text=True, check=False,
@@ -3419,6 +3423,9 @@ class RuntimeStageTests(unittest.TestCase):
         ])
         self.assertEqual(build.pc_problems(RUNTIME_PC + "Libs.private: -lz\nLibs: -ldav1d\n"), [
             "static link flags '-lz'", "bundled library flag in 'Libs: -ldav1d'",
+        ])
+        self.assertEqual(build.pc_problems(RUNTIME_PC + "Libs: -lwebp -lsharpyuv\n"), [
+            "bundled library flag in 'Libs: -lwebp -lsharpyuv'",
         ])
 
     def test_prune_runtime_stage_keeps_libraries_and_headers(self):

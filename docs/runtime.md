@@ -31,7 +31,7 @@ Protocols are `file`, `pipe`, and `fd`. Configure runs with `--disable-network`,
 
 ## Linkage
 
-Configure uses `--enable-shared --disable-static`. dav1d and zlib build from `sources.lock.json` as static, position-independent archives in `.work/build/<target>/runtime/deps` and link into libavcodec and libavformat. On Linux, libva is built from its pinned MIT-licensed source, with pinned MIT-licensed libdrm linked statically into libva-drm. Their notices ship under `share/licenses/`.
+Configure uses `--enable-shared --disable-static`. dav1d, zlib, x265 and libwebp (with its libsharpyuv) build from `sources.lock.json` as static, position-independent archives in `.work/build/<target>/runtime/deps` and link into libavcodec and libavformat. On Linux, libva is built from its pinned MIT-licensed source, with pinned MIT-licensed libdrm linked statically into libva-drm. Their notices ship under `share/licenses/`.
 
 | | Linux | macOS |
 | --- | --- | --- |
@@ -49,12 +49,12 @@ Consumers on Linux need a musl loader; system libva is not required. VA-API hard
 
 `audit` checks the shared configuration (`CONFIG_SHARED=yes`, no `CONFIG_STATIC`), then every program and library:
 
-- Linux: ELF machine and kind; `NEEDED` limited to libav* siblings, musl libc, `libva.so.2`, and `libva-drm.so.2` (so no `libgcc_s`, `libstdc++`, `libz`, or `libdav1d`); `RUNPATH` exactly `$ORIGIN/../lib` or `$ORIGIN`; no `RPATH`; no text relocations; 2 MiB `PT_GNU_STACK`; the musl interpreter; no `GLIBC_` versions.
+- Linux: ELF machine and kind; `NEEDED` limited to libav* siblings, musl libc, `libva.so.2`, and `libva-drm.so.2` (so no `libgcc_s`, `libstdc++`, `libz`, `libdav1d`, `libwebp`, or `libsharpyuv`); `RUNPATH` exactly `$ORIGIN/../lib` or `$ORIGIN`; no `RPATH`; no text relocations; 2 MiB `PT_GNU_STACK`; the musl interpreter; no `GLIBC_` versions.
 - macOS: Mach-O arm64 kind; load commands limited to libav* siblings by `@rpath`, `/usr/lib` (no `libz`), and the profile frameworks; `LC_RPATH` exactly `@loader_path/../lib` or `@loader_path`; a valid code signature.
-- Libraries export no dav1d or zlib symbols, and each SONAME or install name is `@rpath/<library>.<major>.dylib` or `<library>.so.<major>`.
+- Libraries export no dav1d, zlib or libwebp symbols (`dav1d_`, `WebP`, `SharpYuv` and `VP8` prefixes), and each SONAME or install name is `@rpath/<library>.<major>.dylib` or `<library>.so.<major>`.
 - `lib/` holds exactly the seven versioned FFmpeg libraries and their two links each, plus the two bundled VA libraries on Linux; every symlink is a sibling name inside `lib/` that resolves to a regular file.
 - The seven `.pc` files have `prefix=${pcfiledir}/../..`, an empty `Libs.private`, and no absolute path.
-- No dav1d or zlib headers ship.
+- No dav1d, zlib or libwebp headers ship.
 - The staged `ffmpeg` runs from the stage, and `-protocols`, `-encoders`, and `-hwaccels` report exactly the profile's protocols, encoders, and hardware type (`vaapi` or `videotoolbox`).
 - The manifest `libraries` entry matches the stage byte for byte.
 

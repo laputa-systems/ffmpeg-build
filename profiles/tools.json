@@ -8,7 +8,8 @@
     "ffmpeg",
     "dav1d",
     "zlib",
-    "x265"
+    "x265",
+    "webp"
   ],
   "components": {
     "demuxers": [
@@ -57,7 +58,8 @@
       "mjpeg",
       "webp",
       "flac",
-      "pcm_s16le"
+      "pcm_s16le",
+      "wrapped_avframe"
     ],
     "subtitle_decoders": [
       "subrip",
@@ -67,12 +69,14 @@
     ],
     "encoders": [
       "png",
+      "mjpeg",
       "subrip",
       "mov_text",
       "flac",
       "pcm_s16le",
       "aac",
       "libx265",
+      "libwebp",
       "wrapped_avframe"
     ],
     "muxers": [
@@ -88,7 +92,8 @@
       "ogg",
       "matroska",
       "ass",
-      "null"
+      "null",
+      "webp"
     ],
     "parsers": [
       "h264",
@@ -144,12 +149,14 @@
       ],
       "external_libraries": [
         "dav1d",
-        "x265"
+        "x265",
+        "webp"
       ],
       "bundled_dependencies": [
         "dav1d",
         "zlib",
-        "x265"
+        "x265",
+        "webp"
       ],
       "system_libraries": []
     },
@@ -163,12 +170,14 @@
       "system_libraries": [],
       "external_libraries": [
         "dav1d",
-        "x265"
+        "x265",
+        "webp"
       ],
       "bundled_dependencies": [
         "dav1d",
         "zlib",
-        "x265"
+        "x265",
+        "webp"
       ]
     },
     "aarch64-unknown-linux-musl": {
@@ -181,12 +190,14 @@
       "system_libraries": [],
       "external_libraries": [
         "dav1d",
-        "x265"
+        "x265",
+        "webp"
       ],
       "bundled_dependencies": [
         "dav1d",
         "zlib",
-        "x265"
+        "x265",
+        "webp"
       ]
     }
   }

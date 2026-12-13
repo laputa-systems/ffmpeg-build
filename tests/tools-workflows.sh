@@ -229,5 +229,44 @@ check "encode libx265" ff -t 1 -i "file:$fixtures/video-h264.mp4" -map 0:v:0 \
     -c:v libx265 -preset ultrafast -x265-params log-level=none -f matroska "file:x265.mkv"
 check "libx265 output is hevc" expect_streams x265.mkv video:hevc
 
+expect_magic() {
+    python3 -c '
+import sys
+head = open(sys.argv[1], "rb").read(12)
+kind = sys.argv[2]
+if kind == "webp" and not (head[:4] == b"RIFF" and head[8:12] == b"WEBP"):
+    sys.exit(f"not RIFF/WEBP: {head!r}")
+if kind == "jpeg" and head[:3] != b"\xff\xd8\xff":
+    sys.exit(f"not JPEG: {head!r}")
+' "$1" "$2"
+}
+
+expect_size() {
+    [ "$("$ffprobe" -v error -show_entries stream=width,height -of csv=p=0 "$1")" = "$2" ]
+}
+
+webp_thumbnail() {
+    "$ffmpeg" -v error -nostdin -y -i "$1" -frames:v 1 \
+        -vf "scale=w='min(320,iw)':h='min(320,ih)':force_original_aspect_ratio=decrease" \
+        -map_metadata -1 -c:v libwebp -quality 78 -f webp "$2"
+}
+check "libwebp encoder" has_component -encoders libwebp
+check "webp muxer" has_component -muxers webp
+check "mjpeg encoder" has_component -encoders mjpeg
+check "wrapped_avframe decoder" has_component -decoders wrapped_avframe
+check "generate png for the webp thumbnail" ff -f lavfi -i testsrc2=size=640x480:rate=1 -frames:v 1 thumb-source.png
+check "webp thumbnail from png" webp_thumbnail thumb-source.png thumb-out.webp
+check "webp thumbnail is RIFF/WEBP" expect_magic thumb-out.webp webp
+check "webp thumbnail fits 320 pixels" expect_size thumb-out.webp 320,240
+check "webp thumbnail from a smaller png" webp_thumbnail h264.png small-out.webp
+check "smaller webp thumbnail is not upscaled" expect_size small-out.webp 320,180
+
+jpeg_fixture() {
+    "$ffmpeg" -v error -nostdin -y -f lavfi -i testsrc2=size=640x480:rate=1 -frames:v 1 -q:v 2 \
+        -metadata title=fixture -metadata comment=fixture "$1"
+}
+check "jpeg fixture from lavfi testsrc2" jpeg_fixture fixture-out.jpg
+check "jpeg fixture is a JPEG" expect_magic fixture-out.jpg jpeg
+
 printf 'TOTAL %d passed, %d failed\n' "$passed" "$failed"
 [ "$failed" -eq 0 ]
