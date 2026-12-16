@@ -4,6 +4,8 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
+**Owner decision, 2026-12-16: demand-driven maintenance.** Maintain the qualified FFmpeg distribution, security updates and reproducibility for Play, usr and named Toolbox workloads. No standalone throughput, size or profile research campaign without a demonstrated consumer need. The fleet OpenSSL replacement objective remains an explicit exception to this investment boundary.
+
 - **State:** idle; no campaign or slice is in progress.
 - **Last accepted:** extraction S0–S12; producer release `20261104`, Player `v0.42.1`, and the `usr` FFmpeg pair were recorded as accepted. The plan did not identify a last accepted integration revision or green status.
 - **Parked branches:** none recorded.
