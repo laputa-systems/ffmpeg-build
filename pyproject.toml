@@ -23,7 +23,7 @@ dev = [
 target-version = "py315"
 
 [tool.ty.rules]
-unsound-return-statement = "error"
+unsound-return = "error"
 
 [tool.ty.environment]
 root = [".", "scripts", "tests"]
