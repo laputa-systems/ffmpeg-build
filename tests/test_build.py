@@ -1901,7 +1901,8 @@ class StageTests(unittest.TestCase):
         program.parent.mkdir(parents=True)
         program.write_bytes(b"runtime fixture")
         include = self.stage / "include"
-        (include / "dav1d").mkdir(parents=True)
+        for name in ("dav1d", "webp", "sharpyuv"):
+            (include / name).mkdir(parents=True)
         (include / "zconf.h").write_bytes(b"unexpected header")
         responses = {
             "-buildconf": "--disable-network",
@@ -1921,7 +1922,8 @@ class StageTests(unittest.TestCase):
             build.audit_runtime(audit.case, config, self.stage, "9.0.2", {}, {}, {"libraries": {}})
             self.assertEqual(audit.finish(), 1, stdout.getvalue())
         self.assertIn(
-            "FAIL audit: no dav1d, zlib or libwebp headers: found: ['include/dav1d', 'include/zconf.h']",
+            "FAIL audit: no dav1d, zlib or libwebp headers: found: "
+            "['include/dav1d', 'include/zconf.h', 'include/webp', 'include/sharpyuv']",
             stdout.getvalue(),
         )
         self.assertIn("PASS audit: ffmpeg -protocols lists exactly the profile protocols", stdout.getvalue())
