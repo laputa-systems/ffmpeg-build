@@ -120,7 +120,7 @@ jobs:
           HOMEBREW_NO_INSTALL_CLEANUP: 1
         run: brew install pkgconf
 
-      - uses: laputa-systems/buildlib/setup@v0.15.0
+      - uses: laputa-systems/buildlib/setup@v0.16.1
         if: matrix.target == 'aarch64-apple-darwin'
         with:
           tools: cmake gluon
