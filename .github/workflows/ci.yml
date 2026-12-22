@@ -26,9 +26,5 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - name: Install the musl loader
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq musl
       - name: test
         run: make test

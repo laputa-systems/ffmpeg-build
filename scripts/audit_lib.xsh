@@ -7,10 +7,6 @@ use build_lib
 use process_lib
 use source_lib
 
-proc bool_text(value: Bool) -> Str {
-  if value { "True" } else { "False" }
-}
-
 ## License flags incompatible with a profile's license choice.
 export pure license_problems(license_name: Str, config_mak: Str) -> List[Str] {
   var enabled: List[Str] = []
@@ -389,7 +385,7 @@ export proc audit_sdk(
     }
     let leaked = stage_text in text or root_text in text
     let shown_prefix = json.encode(prefix) ?? "\"\""
-    let detail = f"prefix={shown_prefix} leaked={bool_text(leaked)}"
+    let detail = f"prefix={shown_prefix} leaked={leaked}"
     current = common.audit_case(
       current, f"{pc.name()} relocatable", r"""${pcfiledir}""" in prefix and !leaked, detail,
     )
@@ -625,17 +621,11 @@ export proc audit_runtime_elf(
     foreign.len() == 0, f"foreign: {common.listed(foreign)}",
   )
   let search = common.runtime_search_path("linux", role)
-  let runpath_shown = match common.shown(dynamic.runpath) {
-    Ok(text) => text
-    Err(_) => "[]"
-  }
+  let runpath_shown = common.shown(dynamic.runpath)
   current = common.audit_case(
     current, f"{name} RUNPATH is {search}", dynamic.runpath == [search], f"RUNPATH {runpath_shown}",
   )
-  let rpath_shown = match common.shown(dynamic.rpath) {
-    Ok(text) => text
-    Err(_) => "[]"
-  }
+  let rpath_shown = common.shown(dynamic.rpath)
   current = common.audit_case(current, f"{name} has no RPATH", dynamic.rpath.len() == 0, f"RPATH {rpath_shown}")
   current = common.audit_case(current, f"{name} has no text relocations", !dynamic.textrel)
   let headers = process_lib.output(["readelf", "-lW", path])?
@@ -652,10 +642,7 @@ export proc audit_runtime_elf(
       if capture.len() >= 2 { capture[1] } else { null }
     }
     let loader = common.MUSL_LOADER.get(arch) ?? ""
-    let found_shown = match common.shown_optional(found) {
-      Ok(text) => text
-      Err(_) => "None"
-    }
+    let found_shown = found ?? "none"
     current = common.audit_case(
       current, f"{name} interpreter is {loader}", found == loader, f"found {found_shown}",
     )
@@ -701,10 +688,7 @@ export proc audit_runtime_macho(
     foreign.len() == 0, f"foreign: {common.listed(foreign)}",
   )
   let search = common.runtime_search_path("macos", role)
-  let rpaths_shown = match common.shown(commands.rpaths) {
-    Ok(text) => text
-    Err(_) => "[]"
-  }
+  let rpaths_shown = common.shown(commands.rpaths)
   current = common.audit_case(
     current, f"{name} LC_RPATH is {search}", commands.rpaths == [search], f"LC_RPATH {rpaths_shown}",
   )
@@ -828,10 +812,7 @@ export proc audit_runtime(
     let entry = layout.entries.get(library) ?? package_lib.LayoutEntry(file: "", links: [], major: 0)
     let desired = expected_identity.get(library) ?? ""
     let found = package_lib.library_identity(stage / entry.file, platform_name)?
-    let found_shown = match common.shown_optional(found) {
-      Ok(text) => text
-      Err(_) => "None"
-    }
+    let found_shown = found ?? "none"
     current = common.audit_case(
       current, f"{library} {key} is {desired}", found == desired, f"found {found_shown}",
     )
@@ -983,10 +964,7 @@ export proc audit(paths: common.Paths, target: Str, profile_name: Str) -> Result
   let wants_avdevice = requested_indevs.len() > 0
   let avdevice_ok = has_avdevice == wants_avdevice
   let requested_indevs_value: Any = if requested_indevs.len() > 0 { requested_indevs } else { null }
-  let requested_indevs_shown = match common.shown(requested_indevs_value) {
-    Ok(text) => text
-    Err(_) => "None"
-  }
+  let requested_indevs_shown = common.shown(requested_indevs_value)
   check = common.audit_case(
     check, "libavdevice only for requested input devices", avdevice_ok,
     f"indevs requested: {requested_indevs_shown}",
@@ -1008,10 +986,7 @@ export proc audit(paths: common.Paths, target: Str, profile_name: Str) -> Result
   }
   if artifact == "tools" {
     let hwaccels_value: Any = common.map_value(resolved, "hwaccels", null)
-    let hwaccels_shown = match common.shown(hwaccels_value) {
-      Ok(text) => text
-      Err(_) => "None"
-    }
+    let hwaccels_shown = common.shown(hwaccels_value)
     check = common.audit_case(
       check, "no hardware decode", common.field_strings(resolved, "hwaccels").len() == 0,
       f"hwaccels: {hwaccels_shown}",
@@ -1019,10 +994,7 @@ export proc audit(paths: common.Paths, target: Str, profile_name: Str) -> Result
   }
   if artifact == "runtime" {
     let selected_hwaccels: Any = common.map_value(selected, "hwaccels", null)
-    let selected_shown = match common.shown(selected_hwaccels) {
-      Ok(text) => text
-      Err(_) => "None"
-    }
+    let selected_shown = common.shown(selected_hwaccels)
     check = common.audit_case(
       check, "no unrequested hwaccels", common.field_strings(selected, "hwaccels").len() == 0,
       f"hwaccels: {selected_shown}",
@@ -1063,10 +1035,7 @@ export proc audit(paths: common.Paths, target: Str, profile_name: Str) -> Result
       check, f"requested {category} present", missing.len() == 0, f"missing: {common.listed(missing)}",
     )
   }
-  let selected_text = match common.json_default(selected) {
-    Ok(text) => text
-    Err(_) => "{}"
-  }
+  let selected_text = common.shown(selected)
   print f"auto-selected: {selected_text}"
   let read = package_lib.read_manifest(check, stage)?
   check = read.check
@@ -1119,10 +1088,7 @@ export proc audit(paths: common.Paths, target: Str, profile_name: Str) -> Result
       ),
     )
     let toolchain_map = common.field_map(manifest, "toolchain")
-    let toolchain_shown = match common.shown(toolchain_map) {
-      Ok(text) => text
-      Err(_) => "{}"
-    }
+    let toolchain_shown = common.shown(toolchain_map)
     check = common.audit_case(
       check, "manifest toolchain",
       common.field_text(toolchain_map, "cc") != ""
@@ -1154,10 +1120,7 @@ export proc audit(paths: common.Paths, target: Str, profile_name: Str) -> Result
     }
     let expected_license = license_spec.ffmpeg_license
     let recorded_license: Any = manifest.get("license") ?? null
-    let recorded_shown = match common.shown(recorded_license) {
-      Ok(text) => text
-      Err(_) => "\"\""
-    }
+    let recorded_shown = common.shown(recorded_license)
     check = common.audit_case(
       check, f"manifest license is {expected_license}",
       common.field_text(manifest, "license") == expected_license,

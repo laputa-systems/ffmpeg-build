@@ -37,7 +37,7 @@ scripts/linux-qualify.sh dist/ffmpeg-tools-9.0.2-x86_64-unknown-linux-musl.tar.x
 scripts/linux-build.sh x86_64-unknown-linux-musl fixtures
 ```
 
-The controller runs on the pinned XSH runtime and the pinned `laputa-buildlib` XSH modules provisioned by `bootstrap/buildlib-tasks`; no Python, `uv`, or `pip` is needed on the build path.
+The controller runs on the pinned XSH runtime and the pinned `laputa-buildlib` XSH modules provisioned by `bootstrap/buildlib-tasks`.
 
 Targets are `aarch64-apple-darwin`, `x86_64-unknown-linux-musl`, and `aarch64-unknown-linux-musl`. Each builds natively: macOS on the host, Linux in a `linux/amd64` or `linux/arm64` container. Sources are cached under `.work/cache/sources` and verified against `sources.lock.json` on every use. Build trees live at `.work/build/<target>/<profile>` and stages at `.work/stage/<target>/<profile>`.
 
@@ -45,7 +45,7 @@ Targets are `aarch64-apple-darwin`, `x86_64-unknown-linux-musl`, and `aarch64-un
 
 Releases publish one `ffmpeg-<profile>-<version>-<target>.tar.xz` and `.manifest.json` per profile and target, tagged `release-<commit>` (see `docs/release.md`). Lint: `make lint`. Tests: `make test`. Fixtures for the workflow tests come from `tests/fixtures/gen.sh .work/fixtures`, which needs a full host FFmpeg 9.0.2, or from `scripts/linux-fixtures.sh`, which builds and runs this repository's own `fixtures` profile in the pinned Linux container.
 
-The former coverage and Python mutation gates were removed with the Python controller; there is no replacement gate. See `docs/DEVELOPMENT.md` for the XSH toolbox and host requirements.
+See `docs/DEVELOPMENT.md` for host requirements.
 
 ## Develop
 

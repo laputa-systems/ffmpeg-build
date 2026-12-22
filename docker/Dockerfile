@@ -12,7 +12,7 @@ RUN apk add --no-cache \
 COPY --from=owned-tools /opt/laputa/cmake /opt/laputa/cmake
 COPY --from=owned-tools /opt/laputa/gluon /opt/laputa/gluon
 COPY --from=owned-tools /opt/laputa/git /opt/laputa/git
-ENV PATH=/opt/laputa/cmake/bin:/opt/laputa/gluon:/opt/laputa/git/bin:$PATH
+ENV PATH=$PATH:/opt/laputa/cmake/bin:/opt/laputa/gluon:/opt/laputa/git/bin
 WORKDIR /work
 
 FROM alpine-${TARGETARCH} AS fixtures

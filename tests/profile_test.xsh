@@ -91,9 +91,9 @@ test profile_admission_reports_nonobjects_and_unreadable_files { |ctx|
     {text: "[]", message: "must contain a profile object"},
     {text: "null", message: "must contain a profile object"},
     {text: "{", message: "cannot read"},
-    {text: "{\"profile\":\"tools\",\"artifact\":\"tools\",\"license\":[],\"targets\":{\"x86_64-unknown-linux-musl\":{}}}", message: "license must be one of"},
+    {text: "{\"profile\":\"tools\",\"artifact\":\"tools\",\"license\":[],\"targets\":{\"x86_64-unknown-linux-musl\":{}}}", message: "license must be gpl or lgpl"},
     {text: "{\"profile\":\"different\",\"artifact\":\"tools\",\"license\":\"gpl\",\"targets\":{\"x86_64-unknown-linux-musl\":{}}}", message: "does not declare profile tools"},
-    {text: "{\"profile\":\"tools\",\"artifact\":\"unknown\",\"license\":\"gpl\",\"targets\":{\"x86_64-unknown-linux-musl\":{}}}", message: "artifact must be one of"},
+    {text: "{\"profile\":\"tools\",\"artifact\":\"unknown\",\"license\":\"gpl\",\"targets\":{\"x86_64-unknown-linux-musl\":{}}}", message: "artifact must be sdk, tools or runtime"},
     {text: "{\"profile\":\"tools\",\"artifact\":\"tools\",\"license\":\"gpl\",\"targets\":[]}", message: "has no target scope"},
     {text: "{\"profile\":\"tools\",\"artifact\":\"tools\",\"license\":\"gpl\",\"targets\":{}}", message: "has no target scope"},
     {text: "{\"profile\":\"tools\",\"artifact\":\"sdk\",\"license\":\"gpl\",\"test_only\":true,\"targets\":{\"aarch64-apple-darwin\":{\"arch\":\"aarch64\",\"platform\":\"macos\"}}}", message: "a test-only profile must use the tools artifact; a test-only profile builds only Linux targets"},
@@ -238,7 +238,7 @@ test component_problems_and_auto_selected { |ctx|
   assert [problem for problem in problems if "network protocols" in problem].len() > 0, "network"
   let selected = package_lib.auto_selected(requested, resolved)
   assert common.field_strings(selected, "decoders") == ["h263"], "auto selected"
-  let expected = ["encoders enabled: ['aac']", "protocols outside profile: ['http']", "network protocols enabled: ['http']"]
+  let expected = ["encoders enabled: aac", "protocols outside profile: http", "network protocols enabled: http"]
   assert problems == expected, problems.join(separator: "; ")
 }
 
@@ -347,7 +347,7 @@ test merges_profile_and_target_components_without_duplicates { |ctx|
     {components: "{\"unknown\":[\"av1\"]}", message: "unknown component category unknown"},
     {components: "{\"filters\":\"not a list\"}", message: "component category filters must be a list"},
     {components: "{\"devices\":[\"alsa\"]}", message: "producer profiles cannot request devices"},
-    {components: "{\"indevs\":[\"alsa\"]}", message: "producer profiles may request only the ('lavfi',) input devices, not ['alsa']"},
+    {components: "{\"indevs\":[\"alsa\"]}", message: "producer profiles may request only the lavfi input device, not alsa"},
   ]
   for item in cases {
     var changed: Map[Any] = profile
@@ -597,7 +597,7 @@ test device_problems_reports_each_incompatible_device { |ctx|
   assert source_lib.device_problems(requested, bad) == ["v4l2"], "v4l2"
   assert source_lib.device_problems({}, resolved) == ["lavfi"], "unrequested lavfi"
   let problems = source_lib.component_problems(requested, {indevs: ["lavfi"], outdevs: ["sdl2"]})
-  assert problems == ["outdevs enabled: ['sdl2']"], problems.join(separator: "; ")
+  assert problems == ["outdevs enabled: sdl2"], problems.join(separator: "; ")
 }
 
 test fixtures_profile_is_gpl_test_only_tools { |ctx|
@@ -647,7 +647,7 @@ test test_only_profile_rules { |ctx|
   macos_config = macos_config.set("platform", "macos")
   macos_targets = macos_targets.set("aarch64-apple-darwin", macos_config)
   macos = macos.set("targets", macos_targets)
-  assert source_lib.profile_target_problems(macos) == ["a test-only profile builds only Linux targets, not ['aarch64-apple-darwin']"], "macos"
+  assert source_lib.profile_target_problems(macos) == ["a test-only profile builds only Linux targets, not aarch64-apple-darwin"], "macos"
   var runtime_profile: Map[Any] = {}
   runtime_profile = runtime_profile.set("test_only", true)
   runtime_profile = runtime_profile.set("artifact", "runtime")

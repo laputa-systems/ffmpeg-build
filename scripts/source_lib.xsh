@@ -147,14 +147,14 @@ export proc load_profile(root: Path, name: Str) -> Result[ProfileFile, Error] {
   }
   let artifact = common.field_text(profile, "artifact")
   if artifact not in ["sdk", "tools", "runtime"] {
-    fail f"{path} artifact must be one of ('sdk', 'tools', 'runtime')"
+    fail f"{path} artifact must be sdk, tools or runtime"
   }
   let license_name = match profile.get("license") ?? null {
     value is Str => value
     else => ""
   }
   if !(license_name in ["gpl", "lgpl"]) {
-    fail f"{path} license must be one of ['gpl', 'lgpl']"
+    fail f"{path} license must be gpl or lgpl"
   }
   let scope = match profile.get("targets") ?? null {
     object is Map[Any] if object.keys().len() > 0 => object
@@ -248,7 +248,7 @@ export proc requested_components(profile: Map[Any], target: Str) -> Result[Map[A
   }
   disallowed = common.sorted_strings(common.dedupe(disallowed))
   if disallowed.len() > 0 {
-    fail f"producer profiles may request only the ('lavfi',) input devices, not {common.listed(disallowed)}"
+    fail f"producer profiles may request only the lavfi input device, not {common.listed(disallowed)}"
   }
   var requested: Map[Any] = {}
   var decoders = common.field_strings(merged, "decoders")

@@ -788,22 +788,6 @@ export proc runtime_libraries_manifest(stage: Path, platform_name: Str) -> Resul
   Ok(result)
 }
 
-proc create_compatible_archive(stage: Path, destination: Path, name: Str) -> Result[Path, Error] {
-  let compressed = fs.temp_sibling(destination)?
-  defer compressed.remove(missing_ok: true)
-  let _ = release_assets.create_archive(stage, compressed, mtime: 0, prefix: name)?
-  let tar = fs.temp_sibling(destination)?
-  defer tar.remove(missing_ok: true)
-  archive.decompress(compressed, tar, format: .Xz)?
-  let staged = fs.temp_sibling(destination)?
-  defer staged.remove(missing_ok: true)
-  process_lib.run_to_file(["xz", "-T1", "-6", "--check=crc64", "-c", tar], staged)?
-  fs.fsync(staged)?
-  staged.chmod(0o644)?
-  staged.rename(to: destination, overwrite: true)?
-  Ok(destination)
-}
-
 ## Package one completed stage into `dist/` with its archive manifest.
 export proc package(paths: common.Paths, target: Str, profile_name: Str) -> Result[Path, Error] {
   let sources = source_lib.load_sources(paths.root)?
@@ -848,14 +832,14 @@ export proc package(paths: common.Paths, target: Str, profile_name: Str) -> Resu
   let name = archive_file.byte_slice(0, length: archive_file.byte_len() - common.ARCHIVE_SUFFIX.byte_len())
   var release_entry: Map[Any] = {}
   release_entry = release_entry.set("archive", archive_file)
-  var updated = manifest.set("release", release_entry)
+  let updated = manifest.set("release", release_entry)
   let links = stage_links(stage)?
   let artifact = common.field_text(profile, "artifact")
   if links.keys().len() > 0 and artifact != "runtime" {
     fail f"{artifact} stages carry no symlinks; found {common.listed(common.sorted_strings(links.keys()))}"
   }
   write_manifest(stage, updated)?
-  let destination = create_compatible_archive(stage, paths.dist / archive_file, name)?
+  let destination = release_assets.create_archive(stage, paths.dist / archive_file, mtime: 0, prefix: name)?
   var empty_extra: Map[Any] = {}
   let sidecar = release_assets.build_manifest(
     product:, version:, target:, source_revision: commit,
@@ -865,6 +849,5 @@ export proc package(paths: common.Paths, target: Str, profile_name: Str) -> Resu
   let _ = release_assets.write_manifest(paths.dist, sidecar)?
   let digest = hashing.sha256_file(destination)?
   print f"{digest}  {destination.name()}"
-  let _ = updated
   Ok(destination)
 }

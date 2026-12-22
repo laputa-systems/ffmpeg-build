@@ -17,11 +17,9 @@ reuses that acquisition and `bootstrap/xsht-runtime.lock` pins the matching
 runtime and extracted modules before use and are warm-cache offline after the
 first run.
 
-Verified hosts are Apple Silicon macOS 27+ and Linux x86-64/arm64 with a musl
-1.2.5 or newer loader (Alpine, Debian 13, Ubuntu 26.04 with the `musl` package).
-The bootstrap needs `curl`, `ca-certificates`, `tar`, `xz` and `sha256sum`, which
-those hosts provide. The Linux release jobs also need `shellcheck` for
-`make lint` and `xz` for the single-threaded archive compressor.
+The runtimes are static on Linux, so any x86-64 or arm64 Linux host works, as does
+Apple Silicon macOS 27 or newer. The bootstrap needs `curl` and
+`sha256sum`. `make lint` also needs `shellcheck`.
 
 ## Gates
 
@@ -32,13 +30,7 @@ make test
 
 `make lint` runs `xsht check` over `build.xsh`, `scripts/`, `tests/` and
 `.github/scripts/`, and ShellCheck over `scripts/*.sh` and `tests/*.sh`.
-`make test` runs the native `xsht` suite under `tests/*.xsh`. Neither needs
-Python or `uv`.
-
-The former Python coverage and mutation gates (`make coverage`,
-`make mutants-diff`, the mutation scripts and selector/verifier helpers, the
-mutation workflow and the Python mutation tests) were removed with the Python
-controller; no replacement gate was built.
+`make test` runs the native `xsht` suite under `tests/*.xsh`.
 
 ## Optional tools
 

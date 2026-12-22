@@ -572,7 +572,7 @@ test runtime_manifest_reports_invalid_links_and_incomplete_layout { |ctx|
     Err(failure) => {
       var expected_problems: List[Str] = []
       for library in common.RUNTIME_LIBRARIES {
-        expected_problems += [f"{library}: expected one versioned library file, found []"]
+        expected_problems += [f"{library}: expected one versioned library file, found none"]
       }
       expected_problems += ["libva: missing lib/libva.so.2", "libva-drm: missing lib/libva-drm.so.2"]
       let separator = "; "
@@ -649,9 +649,9 @@ test layout_rejects_missing_links_extra_libraries_wrong_target_and_duplicates { 
   duplicate_links = duplicate_links.set("lib/libdav1d.so", "libdav1d.so.7.0.0")
   let duplicate = package_lib.library_layout(duplicate_regular.to_set(), duplicate_links, "linux")?
   let separator = "; "
-  let expected = "libavcodec: expected one versioned library file, found ['lib/libavcodec.so.60.1.100', 'lib/libavcodec.so.60.2.100']"
-    + separator + "unexpected files in lib/: ['lib/libavcodec.so.60.1.100', 'lib/libavcodec.so.60.2.100']"
-    + separator + "unexpected symlinks: ['lib/libavcodec.so', 'lib/libavcodec.so.60', 'lib/libdav1d.so']"
+  let expected = "libavcodec: expected one versioned library file, found lib/libavcodec.so.60.1.100, lib/libavcodec.so.60.2.100"
+    + separator + "unexpected files in lib/: lib/libavcodec.so.60.1.100, lib/libavcodec.so.60.2.100"
+    + separator + "unexpected symlinks: lib/libavcodec.so, lib/libavcodec.so.60, lib/libdav1d.so"
   assert duplicate.problems.join(separator: separator) == expected, duplicate.problems.join(separator: separator)
 }
 
@@ -863,9 +863,9 @@ test extracted_library_problems_reports_each_diagnostic { |ctx|
     f"""{{\"libavcodec\":{{\"file\":\"lib/missing.dylib\"}},\"libavdevice\":{{\"sha256\":\"{hashing.sha256_file(unrelated)?}\",\"install_name\":\"@rpath/libavdevice.dylib\"}},\"libavutil\":{{\"file\":\"lib/payload.dylib\",\"sha256\":\"{hashing.sha256_file(payload)?}\"}},\"libswscale\":{{\"file\":\"lib/alias.dylib\"}}}}""",
   )?
   assert qualify_lib.extracted_library_problems(stage, libraries, "macos")? == [
-    "libraries ['libavcodec', 'libavdevice', 'libavutil', 'libswscale']",
+    "libraries libavcodec, libavdevice, libavutil, libswscale",
     "libavcodec: lib/missing.dylib is not a regular file",
-    "libavdevice: None is not a regular file",
+    "libavdevice: an unrecorded file is not a regular file",
     "libavutil: no install_name",
     "libswscale: lib/alias.dylib is not a regular file",
   ], "problems"

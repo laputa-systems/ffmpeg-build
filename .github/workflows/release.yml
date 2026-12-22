@@ -48,11 +48,6 @@ jobs:
           persist-credentials: false
           ref: ${{ github.sha }}
 
-      - name: Install the musl loader
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq musl
-
       - name: Read upstream version
         id: version
         run: echo "version=$(sh bootstrap/buildlib-tasks build.xsh version)" >> "$GITHUB_OUTPUT"
@@ -176,11 +171,6 @@ jobs:
         with:
           pattern: archives-*
           path: .work/artifacts
-
-      - name: Install the musl loader
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq musl
 
       - name: Assemble release assets
         env:

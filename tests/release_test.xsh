@@ -158,7 +158,7 @@ test rejects_archive_from_other_commit { |ctx|
   match assemble_release_lib.assemble(paths, scratch / "release", VERSION, COMMIT, support.repeated("a", 64)) {
     Ok(_) => test.fail("an archive from another commit was accepted")
     Err(failure) => {
-      assert failure.message == f"{stems[0]}.tar.xz was built from '{wrong}', not {COMMIT}", failure.message
+      assert failure.message == f"{stems[0]}.tar.xz was built from {wrong}, not {COMMIT}", failure.message
     }
   }
 }
@@ -181,7 +181,7 @@ test command_reports_manifest_for_other_lock { |ctx|
   )?
   assert result.code == 1, result.stderr
   assert result.stdout == "", result.stdout
-  let expected = f"assemble failed: {stems[0]}.manifest.json: sources_lock_sha256 is '{wrong}', expected '{lock}'\n"
+  let expected = f"assemble failed: {stems[0]}.manifest.json: sources_lock_sha256 is \"{wrong}\", expected \"{lock}\"\n"
   assert result.stderr == expected, result.stderr
   assert !(destination.exists() ?? false), "destination was published"
 }

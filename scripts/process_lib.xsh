@@ -153,25 +153,6 @@ export proc output(command: List[Any], cwd: Path? = null, env: Map[Bytes]? = nul
   Ok(run_capture(command, cwd:, env:, quiet: true)?.trim())
 }
 
-## Run one command with stdout written to a file and stderr inherited.
-export proc run_to_file(
-  command: List[Any],
-  destination: Path,
-  cwd: Path? = null,
-  env: Map[Bytes]? = null,
-) -> Result[Unit, Error] {
-  let working = cwd ?? Path(".")
-  let environment = env ?? current_environment()?
-  let plan = plan_for(command, working, environment, destination, null)
-  let child = spawn plan ?
-  let status = wait_completion(child)?
-  let code = status_code(status)?
-  if code != 0 {
-    return Err(command_failure(command, code))
-  }
-  Ok(())
-}
-
 ## Run one command with inherited output and return its status code.
 export proc status_inherited(
   command: List[Any],

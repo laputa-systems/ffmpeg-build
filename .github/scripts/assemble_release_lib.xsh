@@ -1,11 +1,8 @@
 ##! Release assembly checks: expected assets, archive manifests and checksums.
 
 use hashing
-use lock_text
-use locks
 use release_assets
 use safe_extract
-use targets
 
 ## Every target a release covers.
 export const TARGETS = ["aarch64-apple-darwin", "x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
@@ -151,15 +148,9 @@ export proc check_manifest(
     let actual = common_value(manifest, key, null)
     let wanted = common_value(expected, key, null)
     if !json_same(actual, wanted) {
-      let actual_shown = match locks.python_repr(actual) {
-        Ok(text) => text
-        Err(_) => "?"
-      }
-      let wanted_shown = match locks.python_repr(wanted) {
-        Ok(text) => text
-        Err(_) => "?"
-      }
-      fail f"{path.name()}: {key} is {actual_shown}, expected {wanted_shown}"
+      let found = json.encode(actual) ?? "unprintable"
+      let expected_value = json.encode(wanted) ?? "unprintable"
+      fail f"{path.name()}: {key} is {found}, expected {expected_value}"
     }
   }
   Ok(())
@@ -187,7 +178,7 @@ export proc assemble(
   if names != wanted_sorted {
     let missing = common_sorted([name for name in wanted_sorted if !(name in by_name)])
     let extra = common_sorted([name for name in names if !(name in wanted_sorted)])
-    fail f"asset set mismatch: missing {lock_text.listed(missing)}, unexpected {lock_text.listed(extra)}"
+    fail f"asset set mismatch: missing {listed(missing)}, unexpected {listed(extra)}"
   }
   for stem in expected_stems(version) {
     let manifest_path = by_name.get(f"{stem}{MANIFEST_SUFFIX}") ?? destination
@@ -196,7 +187,7 @@ export proc assemble(
     let found_commit = archive_commit(archive_path)?
     let matches = found_commit != null and (found_commit ?? "") == commit
     if !matches {
-      let shown = if found_commit == null { "None" } else { targets.quoted(found_commit ?? "") }
+      let shown = found_commit ?? "an unrecorded commit"
       fail f"{stem}{ARCHIVE_SUFFIX} was built from {shown}, not {commit}"
     }
   }
@@ -211,6 +202,10 @@ export proc assemble(
   }
   let _ = release_assets.write_sha256sums(destination)?
   Ok(wanted_sorted)
+}
+
+pure listed(names: List[Str]) -> Str {
+  if names.len() == 0 { "none" } else { names.join(separator: ", ") }
 }
 
 proc common_sorted(values: List[Str]) -> List[Str] {

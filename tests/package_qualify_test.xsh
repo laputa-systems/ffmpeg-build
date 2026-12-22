@@ -320,7 +320,7 @@ test package_reports_symlinked_stage_and_only_runtime_keeps_symlinks { |ctx|
   (tools_lib / "alias").symlink(to: Path("payload"))?
   match package_lib.package(paths, target, "tools") {
     Ok(_) => test.fail("tools symlink packaged")
-    Err(failure) => assert failure.message == "tools stages carry no symlinks; found ['lib/alias']", failure.message
+    Err(failure) => assert failure.message == "tools stages carry no symlinks; found lib/alias", failure.message
   }
   assert !(paths.dist.exists() ?? false), "dist created"
   let runtime_stage = create_stage(root, target, "runtime", commit, false)?

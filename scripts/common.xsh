@@ -1,11 +1,6 @@
 ##! Shared paths, constants, JSON and audit helpers for the ffmpeg-build controller.
 
-use lock_text
-use locks
 use python_json
-
-## The source, profile or stage input does not satisfy the controller's contract.
-export error BuildFailure = Failed
 
 ## The controller's resolved directories for one checkout.
 export type Paths = {
@@ -269,11 +264,6 @@ export proc exists(path: Path) -> Bool {
   path.exists() ?? false
 }
 
-## True when an entry exists at `path` even if the link target is missing.
-export proc lexists(path: Path) -> Bool {
-  path.exists(follow_symlinks: false) ?? false
-}
-
 ## Read and decode one JSON document.
 export proc read_json(path: Path) -> Result[Any, Error] {
   let text = match path.read_text() {
@@ -364,64 +354,24 @@ export pure sorted_strings(values: List[Str]) -> List[Str] {
   values |> sort |> collect()
 }
 
-## Python-style list rendering used by existing diagnostics.
+## Join names for a diagnostic, or say that there are none.
 export pure listed(values: List[Str]) -> Str {
-  lock_text.listed(values)
+  if values.len() == 0 { "none" } else { values.join(separator: ", ") }
 }
 
-## Python-style value rendering used by existing diagnostics.
-export proc shown(value: Any) -> Result[Str, Error] {
-  locks.python_repr(value)
+## Render a JSON value for a diagnostic.
+export pure shown(value: Any) -> Str {
+  json.encode(value) ?? "unprintable"
 }
 
-## Python-style rendering for an optional string.
-export proc shown_optional(value: Str?) -> Result[Str, Error] {
-  if value == null {
-    return Ok("None")
-  }
-  let text = value ?? ""
-  shown(text)
-}
-
-## Python-style rendering for an optional integer.
+## Render an optional integer for a diagnostic.
 export pure optional_int_text(value: Int?) -> Str {
-  var text = "None"
-  if let number = value {
-    text = f"{number}"
-  }
-  text
+  if let number = value { f"{number}" } else { "none" }
 }
 
 ## Compare two JSON values by their canonical encoded form.
 export pure json_same(left: Any, right: Any) -> Bool {
   (json.encode(left) ?? "!") == (json.encode(right) ?? "?")
-}
-
-## Render a JSON value with Python's default separators and sorted object keys.
-export proc json_default(value: Any) -> Result[Str, Error] {
-  match value {
-    null => Ok("null")
-    flag is Bool => Ok(if flag { "true" } else { "false" })
-    number is Int => Ok(f"{number}")
-    number is Float => Ok(f"{number}")
-    text is Str => Ok(json.encode(text) ?? "\"\"")
-    items is List[Any] => {
-      var parts: List[Str] = []
-      for item in items {
-        parts += [json_default(item)?]
-      }
-      Ok("[" + parts.join(separator: ", ") + "]")
-    }
-    fields is Map[Any] => {
-      var parts: List[Str] = []
-      for entry in fields {
-        let key = json.encode(entry.key) ?? "\"\""
-        parts += [f"{key}: {json_default(entry.value)?}"]
-      }
-      Ok("{" + parts.join(separator: ", ") + "}")
-    }
-    else => Ok(json.encode(value) ?? "null")
-  }
 }
 
 ## Begin an audit run.

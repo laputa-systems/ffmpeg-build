@@ -121,7 +121,7 @@ export proc extracted_library_problems(
     let path = if file_text == "" { prefix / "" } else { prefix / file_text }
     let file_shown = match file_value {
       value is Str => value
-      else => "None"
+      else => "an unrecorded file"
     }
     if !common.is_file(path) or (path.is_symlink() ?? false) {
       problems += [f"{library}: {file_shown} is not a regular file"]

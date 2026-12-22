@@ -151,12 +151,12 @@ test component_checks_report_each_incompatible_resolved_feature { |ctx|
     r"""{"decoders":["movtext"],"indevs":["lavfi","alsa"],"protocols":["file","http","tcp"],"encoders":["png"],"muxers":["mp4"],"devices":["sndio"],"outdevs":["sdl"]}""",
   )?
   assert source_lib.component_problems(requested, resolved) == [
-    "encoders enabled: ['png']", "muxers enabled: ['mp4']", "devices enabled: ['sndio']",
-    "outdevs enabled: ['sdl']", "input device enabled: alsa", "protocols outside profile: ['tcp']",
-    "network protocols enabled: ['http', 'tcp']", "missing decoders: ['av1']",
+    "encoders enabled: png", "muxers enabled: mp4", "devices enabled: sndio",
+    "outdevs enabled: sdl", "input device enabled: alsa", "protocols outside profile: tcp",
+    "network protocols enabled: http, tcp", "missing decoders: av1",
   ], "problems"
   assert source_lib.component_problems(support.map_json(r"""{"decoders":["mov_text"]}""")?, {}) == [
-    "missing decoders: ['movtext']",
+    "missing decoders: movtext",
   ], "missing decoders"
 }
 
