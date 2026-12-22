@@ -984,7 +984,7 @@ test audit_runtime_checks_shared_configuration_and_dispatches { |ctx|
   let script = "use audit_lib\nuse common\nlet root = Path(args[0])\nlet paths = common.Paths(root: root, work: Path(args[1]) / \".work\", build_root: Path(args[1]) / \".work/build\", stage_root: Path(args[1]) / \".work/stage\", tmp_root: Path(args[1]) / \".work/tmp\", dist: Path(args[1]) / \"dist\", cache: root / \".work/cache/sources\")\nmatch audit_lib.audit(paths, args[2], \"runtime\") {\n  Ok(code) => { exit code }\n  Err(failure) => { eprint $failure.message; exit 1 }\n}\n"
   let result = support.run_snippet(ctx, script, [repo.display(), root.display(), target])?
   assert !("FAIL audit: shared libraries only" in result.stdout), result.stdout
-  assert "FAIL audit: programs are ffmpeg and ffprobe" in result.stdout, result.stdout
+  assert "FAIL audit: programs are ffmpeg and ffprobe" in result.stdout, result.stdout + result.stderr
   (ffmpeg_build / "ffbuild/config.mak").write(shared_config.replace("CONFIG_SHARED=yes\n", with: ""))?
   let bad = support.run_snippet(ctx, script, [repo.display(), root.display(), target])?
   assert "FAIL audit: shared libraries only" in bad.stdout, bad.stdout
@@ -1527,7 +1527,7 @@ test audit_sdk_rejects_effective_encoders_and_muxers { |ctx|
   (ffmpeg_build / "ffbuild/config.mak").write(config_mak)?
   let script = "use audit_lib\nuse common\nlet root = Path(args[0])\nlet paths = common.Paths(root: root, work: Path(args[1]) / \".work\", build_root: Path(args[1]) / \".work/build\", stage_root: Path(args[1]) / \".work/stage\", tmp_root: Path(args[1]) / \".work/tmp\", dist: Path(args[1]) / \"dist\", cache: root / \".work/cache/sources\")\nmatch audit_lib.audit(paths, args[2], \"play-sdk\") {\n  Ok(code) => { exit code }\n  Err(failure) => { eprint $failure.message; exit 1 }\n}\n"
   let clean = support.run_snippet(ctx, script, [repo.display(), root.display(), target])?
-  assert "PASS audit: no encoders" in clean.stdout, clean.stdout
+  assert "PASS audit: no encoders" in clean.stdout, clean.stdout + clean.stderr
   assert "PASS audit: no muxers" in clean.stdout, clean.stdout
   (ffmpeg_build / "config_components.h").write("#define CONFIG_FILE_PROTOCOL 1\n#define CONFIG_AAC_ENCODER 1\n#define CONFIG_MP4_MUXER 1\n")?
   let noisy = support.run_snippet(ctx, script, [repo.display(), root.display(), target])?

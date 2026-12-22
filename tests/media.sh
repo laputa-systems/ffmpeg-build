@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Checks on media files for the workflow tests, which run in images without Python.
 
 expect_rows() {

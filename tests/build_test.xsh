@@ -115,6 +115,7 @@ test build_completes_stage_publishes_stamp_and_cleans_partial_outputs { |ctx|
   let _ = write_script(fakebin / "make", make_lines)?
   let _ = write_script(fakebin / "strip", ["#!/bin/sh", "exit 0"])?
   let _ = write_script(fakebin / "codesign", ["#!/bin/sh", "exit 0"])?
+  let _ = write_script(fakebin / "ldd", ["#!/bin/sh", r"""printf 'musl libc\nVersion 1.2.6\n'"""])?
   let git_plan = process.command_argv("git", ["git", "init", "-q"], cwd: root)
   let git_init = process.run(git_plan)?
   assert git_init.ok, "git init failed"
