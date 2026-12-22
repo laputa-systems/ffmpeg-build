@@ -18,7 +18,7 @@ case "$profile" in
 esac
 
 in_container "$platform" build sh -c \
-    'python3 build.py build --target "$1" --profile "$2" && python3 build.py audit --target "$1" --profile "$2"' \
+    'sh bootstrap/buildlib-tasks build.xsh build --target "$1" --profile "$2" && sh bootstrap/buildlib-tasks build.xsh audit --target "$1" --profile "$2"' \
     sh "$target" "$profile"
 
 case "$profile" in

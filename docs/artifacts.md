@@ -103,17 +103,17 @@ Nothing in an artifact contains the absolute build root. FFmpeg is configured wi
 ## Package and qualify
 
 ```sh
-python3 build.py package --target aarch64-apple-darwin --profile play-sdk
-python3 build.py package --target aarch64-apple-darwin --profile tools
-python3 build.py package --target aarch64-apple-darwin --profile runtime
-python3 build.py qualify --archive dist/ffmpeg-play-sdk-9.0.2-aarch64-apple-darwin.tar.xz
-python3 build.py qualify --archive dist/ffmpeg-tools-9.0.2-aarch64-apple-darwin.tar.xz
-python3 build.py qualify --archive dist/ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz
+sh bootstrap/buildlib-tasks build.xsh package --target aarch64-apple-darwin --profile play-sdk
+sh bootstrap/buildlib-tasks build.xsh package --target aarch64-apple-darwin --profile tools
+sh bootstrap/buildlib-tasks build.xsh package --target aarch64-apple-darwin --profile runtime
+sh bootstrap/buildlib-tasks build.xsh qualify --archive dist/ffmpeg-play-sdk-9.0.2-aarch64-apple-darwin.tar.xz
+sh bootstrap/buildlib-tasks build.xsh qualify --archive dist/ffmpeg-tools-9.0.2-aarch64-apple-darwin.tar.xz
+sh bootstrap/buildlib-tasks build.xsh qualify --archive dist/ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz
 scripts/linux-qualify.sh dist/ffmpeg-play-sdk-9.0.2-x86_64-unknown-linux-musl.tar.xz
 make build verify TARGET=aarch64-apple-darwin
 ```
 
-`package` reads only the stage, and it runs on any host. It writes the archive with Python `tarfile`. Entries are sorted, owned by uid and gid 0 with no user or group names, and have mtime 0. Directories are mode 0755, executables 0755, symlinks 0777, and other files 0644. `package` fails on any symlink in an SDK or tools stage, and on any runtime symlink that is outside `lib/`, has an absolute target or a target containing `/`, dangles, or loops. The xz stream has no timestamp or file name, so the same stage always gives the same bytes. `package` also writes the `.manifest.json` beside the archive.
+`package` reads only the stage, and it runs on any host. It writes the archive with Buildlib's deterministic PAX tar writer and a single-threaded `xz -T1 -6 --check=crc64` stream. Entries are sorted, owned by uid and gid 0 with no user or group names, and have mtime 0. Directories are mode 0755, executables 0755, symlinks 0777, and other files 0644. `package` fails on any symlink in an SDK or tools stage, and on any runtime symlink that is outside `lib/`, has an absolute target or a target containing `/`, dangles, or loops. The xz stream has no timestamp or file name, so the same stage always gives the same bytes. `package` also writes the `.manifest.json` beside the archive.
 
 `qualify` must run on the target platform. On Linux, `scripts/linux-qualify.sh` runs it in the `build` image for SDK and runtime archives and the `runtime` image for tools. It checks:
 

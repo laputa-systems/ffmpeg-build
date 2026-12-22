@@ -152,15 +152,6 @@
       "role": "source",
       "filename": "libtheora-1.2.0.tar.xz",
       "archive_root": "libtheora-1.2.0"
-    },
-    {
-      "name": "laputa-buildlib",
-      "version": "0.16.1",
-      "url": "https://pypi.17166969.xyz/current/wheels/laputa_buildlib-0.16.1-py3-none-any.whl",
-      "sha256": "452bf33d3d7e9b9f653bad99358724db2394446dfad5f6b17b004f9be60fd71e",
-      "size": 178629,
-      "role": "tool",
-      "filename": "laputa_buildlib-0.16.1-py3-none-any.whl"
     }
   ]
 }

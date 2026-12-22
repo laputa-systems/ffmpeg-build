@@ -15,17 +15,16 @@ Topic docs: [development environment](docs/DEVELOPMENT.md), [artifacts](docs/art
 make build verify TARGET=aarch64-apple-darwin
 make lint
 make test
-python3 build.py fetch --target aarch64-apple-darwin --profile runtime
-python3 build.py build --target aarch64-apple-darwin --profile runtime
-python3 build.py audit --target aarch64-apple-darwin --profile runtime
+sh bootstrap/buildlib-tasks build.xsh fetch --target aarch64-apple-darwin --profile runtime
+sh bootstrap/buildlib-tasks build.xsh build --target aarch64-apple-darwin --profile runtime
+sh bootstrap/buildlib-tasks build.xsh audit --target aarch64-apple-darwin --profile runtime
 scripts/linux-build.sh x86_64-unknown-linux-musl runtime
 scripts/linux-build.sh x86_64-unknown-linux-musl fixtures
-python3 -m unittest discover -s tests
 ```
 
 ## Invariants
 
-- `build.py` and `.github/scripts/assemble_release.py` import `laputa-buildlib` through `bootstrap.py`, which puts the wheel pinned in `sources.lock.json` on `sys.path` (fetched into `.work/cache/sources`); keep `pyproject.toml` and the lock on the same version.
+- `build.xsh` and `.github/scripts/assemble_release.xsh` run on the pinned XSH runtime and import `laputa-buildlib`'s XSH modules through `bootstrap/buildlib-tasks`, which verifies the runtime, `buildlib-xsh.zip` archive and every extracted module against `bootstrap/buildlib-tasks.lock`; never vendor or edit those modules. `bootstrap/xsht` runs the matching pinned `xsht` runtime from `bootstrap/xsht-runtime.lock` for `make lint` and `make test`.
 - Build only from `sources.lock.json` (`schema_version` 1, an `inputs` list); every input has a name, version, URL, and SHA-256.
 - The profile is the authoritative component list. Do not add a component without a named workflow that fails without it.
 - `runtime` is exactly the union of `tools` and `play-sdk` per target, built shared: no network protocols or `ffplay`, and the virtual `lavfi` input is the only device.
@@ -41,14 +40,13 @@ python3 -m unittest discover -s tests
 
 ## Verification
 
-- On macOS ARM64, `make test` passed 168 controller tests in 5.54 seconds from a fresh clone and 3.30 seconds median across three warm runs. The native `make verify` suite separately checks actual artifacts after a build.
-- `make coverage` instruments the controller and gate code and writes `.work/coverage/report.json`.
-- `make mutants-diff` uses committed changes, locked tools and the configured critical scopes. The hosted lane runs it on both Linux architectures and macOS ARM64.
-- For package and qualification edits, `uv run --frozen python -m unittest discover -s tests -p test_build.py -k qualify` checks a sealed tools archive, manifest and native-script handoff. `make test` adds controller and release assembly coverage. `make verify` requires native artifacts.
-- `tests/test_cli.py` exercises the `build.py` version command, target rejection, and required package arguments through the process boundary. The Makefile and native Linux wrapper have separate usage paths.
-- `sources.lock.json` and profile configuration consumed by the builder: `tests/test_build.py` (`ProfileTests`, `RuntimeProfileTests`, `LicenseAndDeviceTests`, `FixturesProfileTests`); verified local source acquisition and extraction: `SourceAcquisitionTests`. Upstream downloads and full builds run separately.
-- Archive names, members, symlinks and release manifests consumed by `play` and `usr`: `tests/test_build.py` (`StageTests`, `SymlinkTests`, `RuntimeStageTests`) and `tests/test_assemble_release.py`; full artifact qualification is `make verify` after a build.
+- `make lint` runs `xsht check` over `build.xsh`, `scripts/`, `tests/` and `.github/scripts/` and runs ShellCheck on the shell scripts. `make test` runs the native `xsht` suite under `tests/*.xsh`; neither needs Python or `uv`.
+- The native `make verify` suite separately checks actual artifacts after a build.
+- The former Python coverage and mutation gates (`make coverage`, `make mutants-diff`, the mutation scripts, selector and verification helpers, mutation workflow data and the Python mutation tests) were removed with the Python controller; no XSH replacement was added.
+- `tests/source_fetch_test.xsh`, `tests/package_qualify_test.xsh` and `tests/release_test.xsh` cover source acquisition, packaging, qualification and release assembly; `tests/cli_test.xsh` exercises the `build.xsh` version command, target rejection, and required package arguments through the process boundary. The Makefile and native Linux wrapper have separate usage paths.
+- `sources.lock.json` and profile configuration consumed by the builder: `tests/profile_test.xsh`, `tests/configure_test.xsh`; stage synthesis, archives, manifests, symlinks, layouts and audits: `tests/stage_test.xsh` and `tests/audit_test.xsh`; a full synthetic build, stamp and partial-build cleanup: `tests/build_test.xsh`; pinned bootstrap acquisition: `tests/bootstrap_test.xsh`; signal cancellation: `tests/process_test.xsh`. Upstream downloads and full builds run separately.
+- Archive names, members, symlinks and release manifests consumed by `play` and `usr` are covered by `tests/stage_test.xsh`, `tests/package_qualify_test.xsh` and `tests/release_test.xsh`; full artifact qualification is `make verify` after a build.
 - `play` consumes the static SDK and fixture tools: `tests/qualify-sdk.sh`, `tests/sdk-consumer.c`, and `tests/qualify-fixtures.sh` exercise built artifacts, outside `make test`.
 - `usr` consumes tools; runtime is intended for `play`, `usr`, and Laputa packages: `tests/qualify-tools.sh`, `tests/qualify-runtime.sh`, and `tests/tools-workflows.sh` exercise built artifacts, outside `make test`.
-- No public Python API or server endpoint is declared. FFmpeg's shipped CLI and library behavior is covered only for the workflows above, not exhaustively.
+- No public API or server endpoint is declared. FFmpeg's shipped CLI and library behavior is covered only for the workflows above, not exhaustively.
 - Performance workload: none established. Playback decoding and tool transcoding are user-visible hot paths; later runtime-affecting work needs representative target-specific workloads and a baseline before a performance gate.

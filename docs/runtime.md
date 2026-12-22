@@ -5,21 +5,21 @@
 ## Commands
 
 ```sh
-python3 build.py build --target aarch64-apple-darwin --profile runtime
-python3 build.py audit --target aarch64-apple-darwin --profile runtime
-python3 build.py package --target aarch64-apple-darwin --profile runtime
-python3 build.py qualify --archive dist/ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz
+sh bootstrap/buildlib-tasks build.xsh build --target aarch64-apple-darwin --profile runtime
+sh bootstrap/buildlib-tasks build.xsh audit --target aarch64-apple-darwin --profile runtime
+sh bootstrap/buildlib-tasks build.xsh package --target aarch64-apple-darwin --profile runtime
+sh bootstrap/buildlib-tasks build.xsh qualify --archive dist/ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz
 
 scripts/linux-build.sh x86_64-unknown-linux-musl runtime
-python3 build.py package --target x86_64-unknown-linux-musl --profile runtime
+sh bootstrap/buildlib-tasks build.xsh package --target x86_64-unknown-linux-musl --profile runtime
 scripts/linux-qualify.sh dist/ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz
 ```
 
-On Linux, `scripts/linux-build.sh` runs `build` and `audit` in the `build` image, then checks `ffmpeg -version` on Ubuntu 26.04 with only the distribution musl package installed. It also runs `tests/tools-workflows.sh` in the `runtime-libva` image: the fleet Alpine root (no OpenSSL) with `bash`, `file`, the owned-tools CPython, and the system `libva`, with the prefix mounted read-only and no `/work`. `scripts/linux-qualify.sh` qualifies runtime archives in the `build` image, because the consumer check needs a compiler.
+On Linux, `scripts/linux-build.sh` runs `build` and `audit` in the `build` image, then checks `ffmpeg -version` on Ubuntu 26.04 with only the distribution musl package installed. It also runs `tests/tools-workflows.sh` in the `runtime-libva` image: the fleet Alpine root (no OpenSSL) with `bash`, `file`, and the system `libva`, with the prefix mounted read-only and no `/work`. `scripts/linux-qualify.sh` qualifies runtime archives in the `build` image, because the consumer check needs a compiler.
 
 ## Components
 
-The component set is exactly the union of `tools` and `play-sdk` for each target; `tests/test_build.py` fails if they drift apart. Each component's workflow is documented in `docs/tools-profile.md` or `docs/play-sdk.md`.
+The component set is exactly the union of `tools` and `play-sdk` for each target; `tests/profile_test.xsh` fails if they drift apart. Each component's workflow is documented in `docs/tools-profile.md` or `docs/play-sdk.md`.
 
 | Target | Platform flags | Hardware | Frameworks or system libraries |
 | --- | --- | --- | --- |
@@ -41,7 +41,7 @@ Configure uses `--enable-shared --disable-static`. dav1d, zlib, x265 and libwebp
 | other dependencies | musl `libc.musl-<arch>.so.1`; bundled `libva.so.2`, `libva-drm.so.2` | `/usr/lib/libSystem.B.dylib` and the frameworks above |
 | program interpreter | `/lib/ld-musl-<arch>.so.1` | dyld |
 
-On Linux, `$ORIGIN` reaches the linker through response files in the build directory (`ld-program.rsp`, `ld-library.rsp`), because FFmpeg's makefiles expand dollar signs in the link flags. Programs and libraries carry a 2 MiB `PT_GNU_STACK`: musl takes its default thread stack from the main program and the libraries loaded at startup, and FFmpeg's threads overflow musl's 128 KiB default. Libraries are stripped by the FFmpeg install step, programs by `build.py`; on macOS every program and library is ad-hoc signed after stripping.
+On Linux, `$ORIGIN` reaches the linker through response files in the build directory (`ld-program.rsp`, `ld-library.rsp`), because FFmpeg's makefiles expand dollar signs in the link flags. Programs and libraries carry a 2 MiB `PT_GNU_STACK`: musl takes its default thread stack from the main program and the libraries loaded at startup, and FFmpeg's threads overflow musl's 128 KiB default. Libraries are stripped by the FFmpeg install step, programs by `build.xsh`; on macOS every program and library is ad-hoc signed after stripping.
 
 Consumers on Linux need a musl loader; system libva is not required. VA-API hardware decoding additionally requires a compatible host driver, discovered by libva under `/usr/lib/dri` or through its normal driver-path configuration. Without one, software decoding remains available.
 

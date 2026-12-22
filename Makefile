@@ -1,4 +1,6 @@
-PYTHON ?= sh bootstrap/buildlib-run --
+export TMPDIR := $(CURDIR)/.work/tmp
+XSH ?= sh bootstrap/buildlib-tasks
+XSHT ?= sh bootstrap/xsht
 HOST_OS := $(shell uname -s)
 HOST_ARCH := $(shell uname -m)
 ifeq ($(HOST_OS),Darwin)
@@ -9,58 +11,47 @@ else
 TARGET ?= x86_64-unknown-linux-musl
 endif
 PROFILES ?= play-sdk tools runtime $(if $(filter x86_64-unknown-linux-musl,$(TARGET)),fixtures)
-MUTATION_BASE ?= origin/main
-MUTATION_SCOPE ?=
-MUTATION_BUILDLIB ?= $(HOME)/repos/laputa-systems/buildlib
-VERSION = $(shell $(PYTHON) build.py version)
+VERSION = $(shell mkdir -p "$(TMPDIR)" && $(XSH) build.xsh version)
 
 ifneq ($(findstring linux,$(TARGET)),)
 build_profile = scripts/linux-build.sh $(TARGET) $(1)
 verify_archive = scripts/linux-qualify.sh $(1)
 else
-build_profile = $(PYTHON) build.py build --target $(TARGET) --profile $(1) && $(PYTHON) build.py audit --target $(TARGET) --profile $(1)
-verify_archive = $(PYTHON) build.py qualify --archive $(1)
+build_profile = $(XSH) build.xsh build --target $(TARGET) --profile $(1) && $(XSH) build.xsh audit --target $(TARGET) --profile $(1)
+verify_archive = $(XSH) build.xsh qualify --archive $(1)
 endif
 
-.PHONY: coverage mutants-diff fetch build package verify lint test setup clean
+.PHONY: fetch build package verify lint test clean
 
 fetch:
-	@set -eu; for profile in $(PROFILES); do $(PYTHON) build.py fetch --target $(TARGET) --profile $$profile; done
+	mkdir -p "$(TMPDIR)"
+	@set -eu; for profile in $(PROFILES); do $(XSH) build.xsh fetch --target $(TARGET) --profile $$profile; done
 
 build:
+	mkdir -p "$(TMPDIR)"
 	@set -eu; for profile in $(PROFILES); do \
 		$(call build_profile,$$profile); \
-		$(PYTHON) build.py package --target $(TARGET) --profile $$profile; \
+		$(XSH) build.xsh package --target $(TARGET) --profile $$profile; \
 	done
 
 package:
-	@set -eu; for profile in $(PROFILES); do $(PYTHON) build.py package --target $(TARGET) --profile $$profile; done
+	mkdir -p "$(TMPDIR)"
+	@set -eu; for profile in $(PROFILES); do $(XSH) build.xsh package --target $(TARGET) --profile $$profile; done
 
 verify:
+	mkdir -p "$(TMPDIR)"
 	@set -eu; version=$(VERSION); for profile in $(PROFILES); do \
 		$(call verify_archive,dist/ffmpeg-$$profile-$$version-$(TARGET).tar.xz); \
 	done
 
 test:
-	$(PYTHON) -m unittest discover -s tests
-
-setup:
-	sh scripts/setup-dev
-
-coverage:
-	mkdir -p .work/coverage
-	uv run --frozen coverage erase
-	uv run --frozen coverage run -m unittest discover -s tests
-	uv run --frozen coverage combine
-	uv run --frozen coverage report
-	uv run --frozen coverage json -o .work/coverage/report.json
-
-mutants-diff:
-	scripts/mutants-diff.sh "$(MUTATION_BASE)" "$(MUTATION_BUILDLIB)" "$(MUTATION_SCOPE)"
+	mkdir -p "$(TMPDIR)"
+	$(XSHT) test
 
 lint:
-	uv run --frozen ruff check .
-	uv run --frozen ty check
+	mkdir -p "$(TMPDIR)"
+	$(XSHT) check build.xsh scripts tests .github/scripts
+	shellcheck -S warning scripts/*.sh tests/*.sh
 
 clean:
 	@for parent in ./.work; do \

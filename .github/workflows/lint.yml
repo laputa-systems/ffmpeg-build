@@ -11,10 +11,6 @@ concurrency:
   group: "${{ github.workflow }}-${{ github.head_ref || github.run_id }}"
   cancel-in-progress: true
 
-env:
-  UV_PYTHON_DOWNLOADS: never
-  UV_PYTHON_PREFERENCE: only-system
-
 defaults:
   run:
     shell: bash -euo pipefail {0}
@@ -30,13 +26,10 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: laputa-systems/buildlib/setup@v0.16.1
-        with:
-          tools: cpython
-          lock: .github/tools.lock.json
-      - uses: astral-sh/setup-uv@v10.3.3
-        with:
-          version: 0.13.7
+      - name: Install the musl loader and ShellCheck
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq musl shellcheck
       - name: lint
         run: make lint
       - name: unit tests
