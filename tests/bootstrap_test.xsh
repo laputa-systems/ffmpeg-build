@@ -223,6 +223,32 @@ test truncated_download_fails_before_running { |ctx|
   assert result.stdout == "", result.stdout
 }
 
+test wrong_library_archive_digest_fails_before_extracting { |ctx|
+  let setup = fixture_setup(ctx, "bootstrap-library-bad")?
+  let runtime = setup.dir / "runtime-asset"
+  let _ = write_runtime_asset(runtime)?
+  let runtime_sha = hashing.sha256_file(runtime)?
+  let runtime_size = fs.stat(runtime)?.size
+  let module_sha = hashing.sha256_file(setup.module)?
+  let lock_path = setup.script.parent() / "buildlib-tasks.lock"
+  let _ = write_fixture_lock(
+    lock_path, targets.native_target()?.triple, runtime, runtime_size, runtime_sha,
+    support.repeated("0", 64), "fixture.xsh", module_sha,
+  )?
+  let asset = setup.dir / "library-archive"
+  asset.write("x")?
+  let result = bootstrap_run(
+    ctx, setup.script, setup.catalog, setup.cache,
+    [
+      {name: "BUILDLIB_XSH_RUNTIME_ASSET", value: runtime.display()},
+      {name: "BUILDLIB_XSH_LIBRARY_ASSET", value: asset.display()},
+    ],
+  )?
+  assert result.code != 0, "the mismatched library archive was accepted"
+  assert "archive size or SHA-256 mismatch" in result.stderr, result.stderr
+  assert result.stdout == "", result.stdout
+}
+
 test vendored_bootstrap_locks_agree_on_the_runtime_revision { |ctx|
   let root = support.repo_root()?
   let tasks_lock = (root / "bootstrap/buildlib-tasks.lock").read_text()?

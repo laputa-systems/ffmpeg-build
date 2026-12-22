@@ -107,6 +107,11 @@ test profile_admission_reports_nonobjects_and_unreadable_files { |ctx|
       Err(failure) => assert item.message in failure.message, failure.message
     }
   }
+  path.write(bytes.from_ints([255])?)?
+  match source_lib.load_profile(root, "tools") {
+    Ok(_) => test.fail("invalid UTF-8 profile accepted")
+    Err(failure) => assert "cannot read" in failure.message, failure.message
+  }
   path.write(valid_text)?
   let loaded = source_lib.load_profile(root, "tools")?
   assert loaded.profile == valid, "profile content changed"

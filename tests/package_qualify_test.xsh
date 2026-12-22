@@ -178,10 +178,14 @@ test package_writes_archive_and_release_manifest { |ctx|
   var names: List[Str] = []
   for entry in entries {
     names += [entry.path.display()]
+    assert (entry.modified ?? 0) == 0, "archive member mtime"
   }
   let root_name = f"ffmpeg-tools-{version}-{target}"
   assert f"{root_name}/bin/ffmpeg" in names, "archive lacks ffmpeg"
   assert f"{root_name}/share/ffmpeg-build/manifest.json" in names, "archive lacks manifest"
+  let packaged_manifest = package_lib.parse_stage_manifest(made.manifest_path)?
+  let release_entry = common.field_map(packaged_manifest, "release")
+  assert common.field_text(release_entry, "archive") == f"ffmpeg-tools-{version}-{target}.tar.xz", "release manifest"
   let _ = made
 }
 
@@ -276,6 +280,11 @@ test manifest_reader_and_malformed_manifest_records { |ctx|
     {text: "{\"toolchain\":{\"cc\":12}}", message: "manifest toolchain.cc must be a string"},
     {text: "{\"toolchain\":{\"sysroot\":[]}}", message: "manifest toolchain.sysroot must be a string"},
     {text: "{\"toolchain\":{\"cpu_baseline\":true}}", message: "manifest toolchain.cpu_baseline must be a string"},
+    {text: "{\"libraries\":[]}", message: "manifest libraries must be an object"},
+    {text: "{\"libraries\":{\"libavutil\":null}}", message: "manifest libraries.libavutil must be an object"},
+    {text: "{\"libraries\":{\"libavutil\":{\"file\":[]}}}", message: "manifest libraries.libavutil.file must be a string"},
+    {text: "{\"libraries\":{\"libavutil\":{\"links\":\"lib/alias\"}}}", message: "manifest libraries.libavutil.links must be a list of strings"},
+    {text: "{\"libraries\":{\"libavutil\":{\"links\":[1]}}}", message: "manifest libraries.libavutil.links must be a list of strings"},
   ]
   for item in cases {
     made.manifest_path.write(item.text)?

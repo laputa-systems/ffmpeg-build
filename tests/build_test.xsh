@@ -154,6 +154,13 @@ test build_completes_stage_publishes_stamp_and_cleans_partial_outputs { |ctx|
   assert common.field_text(stamp, "target") == triple, "stamp target"
   assert common.field_text(stamp, "profile") == "fixturebuild", "stamp profile"
   assert common.field_text(stamp, "build_xsh_sha256") != "", "stamp lacks builder hash"
+  assert common.field_text(stamp, "profile_sha256") == hashing.sha256_file(profiles / "fixturebuild.json")?, "stamp profile hash"
+  let stamp_sources = common.field_map(stamp, "sources")
+  let stamp_ffmpeg = common.field_map(stamp_sources, "ffmpeg")
+  assert common.field_text(stamp_ffmpeg, "version") == "9.0.2", "stamp source version"
+  assert common.field_text(stamp_ffmpeg, "sha256") == digest, "stamp source sha"
+  assert "--disable-network" in common.field_strings(stamp, "flags"), "stamp flags"
+  assert common.field_text(common.field_map(stamp, "toolchain"), "cc") != "", "stamp toolchain"
   let first_manifest = manifest_path.read_bytes()?
   let first_stamp = stamp_path.read_bytes()?
   env ({PATH: path_env}) {
@@ -187,4 +194,106 @@ test build_completes_stage_publishes_stamp_and_cleans_partial_outputs { |ctx|
     Err(failure) => assert "stage is incomplete after build" in failure.message, failure.message
   }
   assert !(stamp_path.exists() ?? false), "stamp published for incomplete stage"
+}
+
+test corrupt_build_stamp_defers_rebuild_until_sources_are_available { |ctx|
+  let repo = support.repo_root()?
+  let root = support.scratch(ctx, "corrupt-stamp")?
+  let target = targets.native_target()?.triple
+  let scripts = root / "scripts"
+  scripts.mkdir(parents: true)?
+  let _ = fs.copy_tree(repo / "scripts", scripts, parents: true, overwrite: true)?
+  let _ = fs.copy_file(repo / "build.xsh", root / "build.xsh", overwrite: true)?
+  let patches = root / "patches"
+  patches.mkdir(parents: true)?
+  support.write_text(patches / "ffmpeg-owned-help.patch", "--- a/README\n+++ b/README\n@@ -1 +1 @@\n-old\n+new\n")?
+  let profiles = root / "profiles"
+  profiles.mkdir(parents: true)?
+  support.write_text(profiles / "tools.json", (repo / "profiles/tools.json").read_text()?)?
+  let _ = fs.copy_file(repo / "sources.lock.json", root / "sources.lock.json", overwrite: true)?
+  let fake_bin = root / "fakebin"
+  fake_bin.mkdir(parents: true)?
+  let _ = write_script(fake_bin / "cc", [
+    "#!/bin/sh",
+    r"""if [ "$1" = "--version" ]; then printf 'GCC fixture\n'; exit 0; fi""",
+    r"""if [ "$1" = "-print-sysroot" ]; then printf '/'; exit 0; fi""",
+    "exit 1",
+  ])?
+  let _ = write_script(fake_bin / "ldd", [
+    "#!/bin/sh",
+    r"""printf 'musl libc (x86_64)\nVersion 1.2.6\n'""",
+  ])?
+  let _ = write_script(fake_bin / "xcrun", [
+    "#!/bin/sh",
+    r"""if [ "$3" = "--show-sdk-path" ]; then printf '/fixture/sdk\n'; exit 0; fi""",
+    r"""if [ "$3" = "--show-sdk-version" ]; then printf '27.1\n'; exit 0; fi""",
+    "exit 1",
+  ])?
+  let path_env = support.path_with(fake_bin)?
+  let paths = common.paths(root)
+  let loaded = source_lib.load_profile(root, "tools")?
+  let profile = loaded.profile
+  let config = source_lib.target_config(profile, target)?
+  let toolchain = env ({PATH: path_env}) {
+    build_lib.platform_toolchain(config)?
+  }?
+  let build_dir = paths.build_root / target / "tools"
+  let stage = paths.stage_root / target / "tools"
+  build_dir.mkdir(parents: true)?
+  stage.mkdir(parents: true)?
+  let args = build_lib.configure_args_for(profile, target, build_dir, build_dir / "deps", toolchain)?
+  let fingerprint = build_lib.build_fingerprint(paths, loaded.path, target, "tools", args, toolchain)?
+  for relative in package_lib.notice_paths(profile) {
+    support.write_text(stage / relative, "fixture notice")?
+  }
+  support.write_text(stage / "bin/ffmpeg", "fixture")?
+  support.write_text(stage / "bin/ffprobe", "fixture")?
+  let manifest_path = stage / "share/ffmpeg-build/manifest.json"
+  support.write_text(manifest_path, "{\"fixture\": true}\n")?
+  let lock_doc = common.read_json(root / "sources.lock.json")?.require(Map[Any])?
+  let inputs = lock_doc.get("inputs")?.require(List[Any])?
+  var ffmpeg_filename = ""
+  for item in inputs {
+    let entry = item.require(Map[Any])?
+    if common.field_text(entry, "name") == "ffmpeg" {
+      ffmpeg_filename = common.field_text(entry, "filename")
+    }
+  }
+  let cache = paths.cache
+  cache.mkdir(parents: true)?
+  let destination = cache / ffmpeg_filename
+  destination.symlink(to: Path("fixture"))?
+  let stamp_path = build_dir / "stamp.json"
+  support.write_text(stamp_path, json.encode(support.map_one("fingerprint", fingerprint))?)?
+  let source = [
+    "use build_lib",
+    "use common",
+    "let root = Path(args[0])",
+    "let target = args[1]",
+    r"""let paths = common.paths(root)""",
+    r"""match build_lib.build(paths, target, "tools") {""",
+    "  Ok(_) => { exit 0 }",
+    "  Err(failure) => { eprint $failure.message; exit 1 }",
+    "}",
+  ].join(separator: "\n") + "\n"
+  let manifest_before = manifest_path.read_bytes()?
+  let stamp_before = stamp_path.read_bytes()?
+  let up_to_date = env ({PATH: path_env}) {
+    support.run_snippet(ctx, source, [root.display(), target])
+  }?
+  assert up_to_date.code == 0, up_to_date.stdout + up_to_date.stderr
+  assert f"up to date: {stage}" in up_to_date.stdout, up_to_date.stdout
+  assert manifest_path.read_bytes()? == manifest_before, "up-to-date build changed the manifest"
+  assert stamp_path.read_bytes()? == stamp_before, "up-to-date build changed the stamp"
+  for corrupt in [bytes.from_text("[]"), bytes.from_text("{"), bytes.from_ints([255])?] {
+    stamp_path.write(corrupt)?
+    let result = env ({PATH: path_env}) {
+      support.run_snippet(ctx, source, [root.display(), target])
+    }?
+    assert result.code != 0, "corrupt stamp rebuilt without sources"
+    assert "refusing to replace symlink" in result.stderr, result.stderr
+    assert !(f"up to date: {stage}" in result.stdout), result.stdout
+    assert manifest_path.read_bytes()? == manifest_before, "partial rebuild changed the manifest"
+    assert stamp_path.read_bytes()? == corrupt, "corrupt stamp changed"
+  }
 }

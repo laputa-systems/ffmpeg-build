@@ -64,6 +64,54 @@ test manifest_matches_generated_configuration_and_source_lock { |ctx|
   assert !("libraries" in manifest), "sdk manifest gained libraries"
 }
 
+test manifest_for_runtime_records_libraries_and_sdk_omits_them { |ctx|
+  let repo = support.repo_root()?
+  let scratch = support.scratch(ctx, "manifest-runtime")?
+  let work = scratch / "work"
+  let stage = scratch / "stage"
+  let ffbuild = work / "ffbuild"
+  ffbuild.mkdir(parents: true)?
+  (ffbuild / "config.mak").write("FFMPEG_CONFIGURATION=--disable-network\n")?
+  (work / "config_components.h").write("#define CONFIG_FILE_PROTOCOL 1\n")?
+  (work / "config.h").write("#define FFMPEG_LICENSE \"LGPL version 2.1 or later\"\n")?
+  let target = "aarch64-apple-darwin"
+  let profile = support.map_json(
+    r"""{"profile":"fixture","artifact":"runtime","license":"lgpl","sources":["ffmpeg"],"components":{"protocols":["file"]},"targets":{"aarch64-apple-darwin":{"platform":"macos","arch":"aarch64","bundled_dependencies":[],"frameworks":[],"system_libraries":[]}}}""",
+  )?
+  let bin = scratch / "bin"
+  bin.mkdir(parents: true)?
+  let otool = bin / "otool"
+  support.write_text(otool, [
+    "#!/bin/sh",
+    r"""for arg in "$@"; do file=$arg; done""",
+    r"""name=$(basename "$file" | sed 's/\.\([0-9][0-9]*\)\.[0-9]*\.[0-9]*\.dylib/.\1.dylib/')""",
+    r"""printf 'Load command 0\n cmd LC_ID_DYLIB\n name @rpath/%s (offset 24)\n' "$name" """,
+  ].join(separator: "\n") + "\n")?
+  otool.chmod(0o755)?
+  let lib_dir = stage / "lib"
+  lib_dir.mkdir(parents: true)?
+  for library in common.RUNTIME_LIBRARIES {
+    let file_name = f"{library}.63.4.100.dylib"
+    let major = f"{library}.63.dylib"
+    let developer = f"{library}.dylib"
+    (lib_dir / file_name).write(library)?
+    (lib_dir / major).symlink(to: Path(file_name))?
+    (lib_dir / developer).symlink(to: Path(file_name))?
+  }
+  let path_env = support.path_with(bin)?
+  let manifest = env ({PATH: path_env}) {
+    package_lib.manifest_for(
+      common.paths(repo), profile, target, work, stage, ["--disable-network"], support.map_one("cc", "fixture"),
+    )?
+  }?
+  let libraries = common.field_map(manifest, "libraries")
+  assert libraries.keys().len() == common.RUNTIME_LIBRARIES.len(), "runtime libraries"
+  let codec = common.field_map(libraries, "libavcodec")
+  assert common.field_text(codec, "file") == "lib/libavcodec.63.4.100.dylib", "library file"
+  assert common.field_text(codec, "install_name") == "@rpath/libavcodec.63.dylib", "install name"
+  assert common.field_strings(codec, "links") == ["lib/libavcodec.63.dylib", "lib/libavcodec.dylib"], "links"
+}
+
 test producer_identity_and_configured_license_must_be_present { |ctx|
   let scratch = support.scratch(ctx, "identity")?
   let bin = scratch / "bin"
@@ -869,4 +917,43 @@ test extracted_library_problems_reports_each_diagnostic { |ctx|
     "libavutil: no install_name",
     "libswscale: lib/alias.dylib is not a regular file",
   ], "problems"
+  let valid_stage = support.scratch(ctx, "extracted-valid")?
+  var valid_libraries: Map[Any] = {}
+  for library in common.RUNTIME_LIBRARIES {
+    let file = f"lib/{library}.so.63.4.100"
+    let real = valid_stage / file
+    real.parent().mkdir(parents: true)?
+    real.write("elf")?
+    let link = f"lib/{library}.so"
+    (valid_stage / link).symlink(to: Path(f"{library}.so.63.4.100"))?
+    var entry: Map[Any] = {}
+    entry = entry.set("file", file)
+    entry = entry.set("links", [link])
+    entry = entry.set("soname", f"{library}.so.63")
+    entry = entry.set("sha256", hashing.sha256_file(real)?)
+    valid_libraries = valid_libraries.set(library, entry)
+  }
+  for library in common.RUNTIME_VA_LIBRARIES {
+    let file = f"lib/{library}.so.2"
+    let real = valid_stage / file
+    real.write("elf va")?
+    var entry: Map[Any] = {}
+    entry = entry.set("file", file)
+    let no_links: List[Str] = []
+    entry = entry.set("links", no_links)
+    entry = entry.set("soname", f"{library}.so.2")
+    entry = entry.set("sha256", hashing.sha256_file(real)?)
+    valid_libraries = valid_libraries.set(library, entry)
+  }
+  assert qualify_lib.extracted_library_problems(valid_stage, valid_libraries, "linux")? == [], "valid extracted libraries"
+  let bad_codec = common.field_map(valid_libraries, "libavcodec").set("sha256", support.repeated("0", 64))
+  let bad_util = common.field_map(valid_libraries, "libavutil").set("links", ["lib/libavutil.so.63"])
+  var changed = valid_libraries
+  changed = changed.set("libavcodec", bad_codec)
+  changed = changed.set("libavutil", bad_util)
+  let mismatch = qualify_lib.extracted_library_problems(valid_stage, changed, "linux")?
+  assert mismatch == [
+    "libavcodec: sha256 mismatch",
+    "libavutil: lib/libavutil.so.63 does not resolve to lib/libavutil.so.63.4.100",
+  ], mismatch.join(separator: "; ")
 }
