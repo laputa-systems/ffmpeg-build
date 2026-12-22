@@ -28,3 +28,18 @@ jobs:
           persist-credentials: false
       - name: test
         run: make test
+
+  mutants:
+    name: mutants-diff
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 22
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: mutants-diff
+        run: make mutants-diff BASE=${{ github.event.pull_request.base.sha }} SHARD=xsh

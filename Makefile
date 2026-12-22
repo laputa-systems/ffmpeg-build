@@ -21,7 +21,7 @@ build_profile = $(XSH) build.xsh build --target $(TARGET) --profile $(1) && $(XS
 verify_archive = $(XSH) build.xsh qualify --archive $(1)
 endif
 
-.PHONY: fetch build package verify lint test coverage clean
+.PHONY: fetch build package verify lint test coverage clean mutants-diff mutants-xsh
 
 fetch:
 	mkdir -p "$(TMPDIR)"
@@ -47,6 +47,15 @@ verify:
 test:
 	mkdir -p "$(TMPDIR)"
 	$(XSHT) test
+
+# XSH mutation check: disable one profile-validation refusal at a time and
+# require its native test to fail. With BASE set, only changed modules run.
+mutants-diff:
+	@test -n "$(BASE)" -a -n "$(SHARD)" || { printf '%s\n' 'set BASE and SHARD'; exit 2; }
+	@BASE="$(BASE)" $(XSH) scripts/xsh_mutants.xsh
+
+mutants-xsh:
+	$(XSH) scripts/xsh_mutants.xsh
 
 coverage:
 	mkdir -p "$(TMPDIR)/coverage"
