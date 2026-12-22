@@ -8,6 +8,7 @@ usage() {
 
 [ $# -ge 1 ] && [ $# -le 2 ] || usage
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+. "$ROOT/tests/media.sh"
 prefix=$(cd "$1" && pwd)
 fixtures=$(cd "${2:-$ROOT/.work/fixtures}" && pwd)
 ffmpeg=$prefix/bin/ffmpeg
@@ -41,22 +42,11 @@ check() {
 
 ff() { "$ffmpeg" -nostdin -y -loglevel repeat+info "$@"; }
 
-streams() {
-    "$ffprobe" -v error -show_entries stream=codec_type,codec_name,codec_tag_string:stream_disposition=attached_pic \
-        -print_format json "$1"
-}
-
 expect_streams() {
-    local file=$1
+    local rows
+    rows=$("$ffprobe" -v error -show_entries stream=codec_name,codec_type -of csv=p=0 "$1") || return
     shift
-    streams "$file" | python3 -c '
-import json, sys
-streams = json.load(sys.stdin)["streams"]
-found = [f"{s['"'"'codec_type'"'"']}:{s['"'"'codec_name'"'"']}" for s in streams]
-missing = [want for want in sys.argv[1:] if want not in found]
-if missing:
-    sys.exit(f"missing {missing}; found {found}")
-' "$@"
+    expect_rows "$rows" "$@"
 }
 
 expect_tag() {
@@ -70,30 +60,10 @@ expect_chapters() {
 }
 
 expect_attached_pic() {
-    streams "$1" | python3 -c '
-import json, sys
-streams = json.load(sys.stdin)["streams"]
-if not any(s.get("disposition", {}).get("attached_pic") == 1 for s in streams):
-    sys.exit("no attached_pic stream")
-'
-}
-
-expect_faststart() {
-    python3 - "$1" <<'PY'
-import struct, sys
-data = open(sys.argv[1], "rb").read()
-offset, order = 0, []
-while offset + 8 <= len(data):
-    size, kind = struct.unpack(">I4s", data[offset:offset + 8])
-    if size == 1:
-        size = struct.unpack(">Q", data[offset + 8:offset + 16])[0]
-    order.append(kind.decode("latin-1"))
-    if size == 0:
-        break
-    offset += size
-if "moov" not in order or "mdat" not in order or order.index("moov") > order.index("mdat"):
-    sys.exit(f"moov does not precede mdat: {order}")
-PY
+    "$ffprobe" -v error -show_entries stream_disposition=attached_pic -of csv=p=0 "$1" | grep -qx 1 || {
+        printf 'no attached_pic stream\n'
+        return 1
+    }
 }
 
 version_is() {
@@ -111,8 +81,15 @@ check "ffplay absent" test ! -e "$prefix/bin/ffplay"
 check "buildconf disables network" sh -c '"$1" -hide_banner -buildconf | grep -q -- --disable-network' sh "$ffmpeg"
 check "yt-dlp feature probe finds setts" sh -c '"$1" -hide_banner -bsfs | grep -qx setts' sh "$ffmpeg"
 
-check "probe json" sh -c '"$1" -hide_banner -show_format -show_streams -print_format json "file:$2" | python3 -c "import json,sys; d=json.load(sys.stdin); assert d[\"streams\"] and d[\"format\"][\"format_name\"]"' \
-    sh "$ffprobe" "$fixtures/legacy.mp4"
+probe_json() {
+    local json
+    json=$("$ffprobe" -hide_banner -v error -show_format -show_streams -print_format json "file:$1") || return
+    case $json in
+        '{'*'"streams": ['*'"codec_name": "'*'"format": {'*'"format_name": "'*'}') ;;
+        *) printf '%s\n' "$json"; return 1 ;;
+    esac
+}
+check "probe json" probe_json "$fixtures/legacy.mp4"
 
 merge() {
     local name=$1 video=$2 audio=$3 vcodec=$4 acodec=$5
@@ -120,7 +97,7 @@ merge() {
     cp "$fixtures/$audio" "$name.fa.${audio##*.}"
     check "merge $name into mp4" ff -i "file:$name.fv.${video##*.}" -i "file:$name.fa.${audio##*.}" \
         -c copy -map 0:v:0 -map 1:a:0 -movflags +faststart "file:$name.temp.mp4"
-    check "merged $name streams" expect_streams "$name.temp.mp4" "video:$vcodec" "audio:$acodec"
+    check "merged $name streams" expect_streams "$name.temp.mp4" "$vcodec,video" "$acodec,audio"
     mv "$name.temp.mp4" "$name.mp4"
 }
 merge h264 video-h264.mp4 audio-aac.m4a h264 aac
@@ -172,26 +149,23 @@ audio_metadata mp3 audio.mp3 -c copy
 
 check "remux mkv with srt to mp4 mov_text" ff -i "file:$fixtures/movie-srt.mkv" -map 0 -c copy -c:s mov_text \
     -movflags +faststart "file:remux-srt.mp4"
-check "remuxed srt streams" expect_streams remux-srt.mp4 video:h264 audio:aac subtitle:mov_text
+check "remuxed srt streams" expect_streams remux-srt.mp4 h264,video aac,audio mov_text,subtitle
 check "remux mkv with ass to mp4 mov_text" ff -i "file:$fixtures/movie-ass.mkv" -map 0 -c copy -c:s mov_text \
     "file:remux-ass.mp4"
-check "remuxed ass streams" expect_streams remux-ass.mp4 subtitle:mov_text
+check "remuxed ass streams" expect_streams remux-ass.mp4 mov_text,subtitle
 check "embed srt into mp4 as mov_text" ff -i "file:h264.mp4" -i "file:clip.orig.srt" -map 0 -dn -ignore_unknown \
     -c copy -c:s mov_text -map 1:0 -metadata:s:s:0 language=eng "file:subs.temp.mp4"
-check "embedded subtitle stream" expect_streams subs.temp.mp4 subtitle:mov_text
+check "embedded subtitle stream" expect_streams subs.temp.mp4 mov_text,subtitle
 check "fix up mpegts to mp4" ff -i "file:$fixtures/stream.ts" -map 0 -dn -ignore_unknown -c copy -f mp4 \
     -bsf:a aac_adtstoasc -movflags +faststart "file:stream.temp.mp4"
-check "fixed up streams" expect_streams stream.temp.mp4 video:h264 audio:aac
+check "fixed up streams" expect_streams stream.temp.mp4 h264,video aac,audio
 
 decode_all() {
-    "$ffprobe" -v error -count_frames -show_entries stream=codec_type,nb_read_frames -of csv=p=0 "$1" |
-        python3 -c '
-import sys
-rows = [line.strip().split(",") for line in sys.stdin if line.strip()]
-kinds = {row[0] for row in rows if len(row) > 1 and row[1].isdigit() and int(row[1]) > 0}
-if not {"video", "audio"} <= kinds:
-    sys.exit(f"decoded {rows}")
-'
+    local rows kind
+    rows=$("$ffprobe" -v error -count_frames -show_entries stream=codec_type,nb_read_frames -of csv=p=0 "$1") || return
+    for kind in video audio; do
+        printf '%s\n' "$rows" | grep -q "^$kind,[1-9]" || { printf 'no decoded %s frames:\n%s\n' "$kind" "$rows"; return 1; }
+    done
 }
 for fixture in "$fixtures"/legacy.* "$fixtures"/movie-srt.mkv "$fixtures"/video-hevc.mp4; do
     case $fixture in
@@ -227,18 +201,16 @@ check "firequalizer and asplit graph to null" ff -i "file:$fixtures/audio.mp3" -
     -map "[out]" -map "[fq]" -f null -
 check "encode libx265" ff -t 1 -i "file:$fixtures/video-h264.mp4" -map 0:v:0 \
     -c:v libx265 -preset ultrafast -x265-params log-level=none -f matroska "file:x265.mkv"
-check "libx265 output is hevc" expect_streams x265.mkv video:hevc
+check "libx265 output is hevc" expect_streams x265.mkv hevc,video
 
 expect_magic() {
-    python3 -c '
-import sys
-head = open(sys.argv[1], "rb").read(12)
-kind = sys.argv[2]
-if kind == "webp" and not (head[:4] == b"RIFF" and head[8:12] == b"WEBP"):
-    sys.exit(f"not RIFF/WEBP: {head!r}")
-if kind == "jpeg" and head[:3] != b"\xff\xd8\xff":
-    sys.exit(f"not JPEG: {head!r}")
-' "$1" "$2"
+    local head
+    head=$(bytes_at "$1" 0 12) || return
+    case "$2:$head" in
+        'webp: 82 73 70 70 '*' 87 69 66 80'*) ;;
+        'jpeg: 255 216 255 '*) ;;
+        *) printf 'not %s:%s\n' "$2" "$head"; return 1 ;;
+    esac
 }
 
 expect_size() {

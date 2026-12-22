@@ -12,6 +12,7 @@ usage() {
     exit 1
 }
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+. "$ROOT/tests/media.sh"
 prefix=$(cd "$1" && pwd)
 fixtures=$(cd "${2:-$ROOT/.work/fixtures}" && pwd)
 ffmpeg=$prefix/bin/ffmpeg
@@ -64,37 +65,13 @@ archive_hevc_encode() {
 }
 
 expect_output() {
-    local output=$1 subtitles=$2
-    "$ffprobe" -v error -show_entries stream=codec_type,codec_name,codec_tag_string -print_format json "$output" |
-        python3 -c '
-import json, sys
-streams = json.load(sys.stdin)["streams"]
-found = {(s["codec_type"], s["codec_name"], s.get("codec_tag_string")) for s in streams}
-want = {("video", "hevc", "hvc1"), ("audio", "aac", "mp4a")}
-if sys.argv[1] == "yes":
-    want.add(("subtitle", "mov_text", "tx3g"))
-missing = want - found
-if missing:
-    sys.exit(f"missing {sorted(missing)}; found {sorted(found)}")
-' "$subtitles"
-}
-
-expect_faststart() {
-    python3 - "$1" <<'PY'
-import struct, sys
-data = open(sys.argv[1], "rb").read()
-offset, order = 0, []
-while offset + 8 <= len(data):
-    size, kind = struct.unpack(">I4s", data[offset:offset + 8])
-    if size == 1:
-        size = struct.unpack(">Q", data[offset + 8:offset + 16])[0]
-    order.append(kind.decode("latin-1"))
-    if size == 0:
-        break
-    offset += size
-if order.index("moov") > order.index("mdat"):
-    sys.exit(f"moov does not precede mdat: {order}")
-PY
+    local rows
+    rows=$("$ffprobe" -v error -show_entries stream=codec_name,codec_type,codec_tag_string -of csv=p=0 "$1") || return
+    if [ "$2" = yes ]; then
+        expect_rows "$rows" hevc,video,hvc1 aac,audio,mp4a mov_text,subtitle,tx3g
+    else
+        expect_rows "$rows" hevc,video,hvc1 aac,audio,mp4a
+    fi
 }
 
 for encoder in hevc_videotoolbox aac_at mov_text; do
