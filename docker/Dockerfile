@@ -21,7 +21,6 @@ WORKDIR /work
 
 FROM alpine-${TARGETARCH} AS runtime
 RUN apk add --no-cache bash ca-certificates curl file
-WORKDIR /work
 
 FROM runtime AS runtime-libva
 RUN apk add --no-cache libva
