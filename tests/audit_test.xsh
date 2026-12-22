@@ -601,6 +601,116 @@ test audit_tools_accepts_valid_and_reports_invalid { |ctx|
   let _ = environment
 }
 
+test audit_tools_reports_version_and_buildconf_failures { |ctx|
+  let scratch = support.scratch(ctx, "audit-tools-version")?
+  let stage = scratch / "stage"
+  let _ = make_audit_binaries(stage)?
+  let bin = scratch / "bin"
+  bin.mkdir(parents: true)?
+  let encoders = scratch / "encoders"
+  encoders.write("")?
+  let file = scratch / "file"
+  file.write("ELF 64-bit LSB pie executable, ARM aarch64, static-pie linked")?
+  let headers = scratch / "headers"
+  headers.write(" GNU_STACK 0x0 0x0 0x0 0x0 0x200000 RW 0x4\n")?
+  let dynamic = scratch / "dynamic"
+  dynamic.write("")?
+  let otool = scratch / "otool"
+  otool.write("")?
+  let _ = write_fake_command(bin / "file", [r"""#!/bin/sh""", r"""cat "$AUDIT_FILE";"""])?
+  let _ = write_fake_command(bin / "readelf", [
+    "#!/bin/sh",
+    r"""case "$1" in""",
+    r"""  -lW) cat "$AUDIT_HEADERS" ;;""",
+    r"""  -dW) cat "$AUDIT_DYNAMIC" ;;""",
+    "  *) exit 1 ;;",
+    "esac",
+  ])?
+  let path_env = support.path_with(bin)?
+  let overlay = {
+    PATH: path_env,
+    AUDIT_ENCODERS: encoders.display(),
+    AUDIT_FILE: file.display(),
+    AUDIT_HEADERS: headers.display(),
+    AUDIT_DYNAMIC: dynamic.display(),
+    AUDIT_OTOOL: otool.display(),
+  }
+  let config_path = scratch / "config.json"
+  config_path.write(json.encode(support.map_two("platform", "linux", "arch", "aarch64"))?)?
+  let source = [
+    "use audit_lib",
+    "use common",
+    "let stage = Path(args[0])",
+    r"""let config = json.decode(Path(args[1]).read_text()?)?.require(Map[Any])?""",
+    r"""let result = audit_lib.audit_tools(common.audit_new(), config, stage, "9.0.2")?""",
+    "exit common.audit_finish(result)",
+  ].join(separator: "\n") + "\n"
+  let ffmpeg = stage / "bin/ffmpeg"
+  let _ = write_fake_command(ffmpeg, [
+    "#!/bin/sh",
+    r"""case "$1:$2" in""",
+    r"""  -hide_banner:-version) printf 'ffmpeg version 9.0.1 fixture\n' ;;""",
+    r"""  -hide_banner:-buildconf) printf '%s\n' "--enable-network" ;;""",
+    r"""  -hide_banner:-encoders) cat "$AUDIT_ENCODERS" 2>/dev/null ;;""",
+    "  *) exit 1 ;;",
+    "esac",
+  ])?
+  let mismatch = env (overlay) {
+    support.run_snippet(ctx, source, [stage.display(), config_path.display()])
+  }?
+  assert mismatch.code == 1, mismatch.stdout + mismatch.stderr
+  assert audit_failure_names(mismatch.stdout) == [
+    "ffmpeg reports 9.0.2", "ffmpeg -buildconf has --disable-network",
+  ], mismatch.stdout
+  let _ = write_fake_command(ffmpeg, [
+    "#!/bin/sh",
+    r"""case "$1:$2" in""",
+    r"""  -hide_banner:-version) printf 'ffmpeg version 9.0.2 fixture\n'; exit 7 ;;""",
+    r"""  -hide_banner:-buildconf) printf '%s\n' "--disable-network"; exit 7 ;;""",
+    r"""  -hide_banner:-encoders) cat "$AUDIT_ENCODERS" 2>/dev/null ;;""",
+    "  *) exit 1 ;;",
+    "esac",
+  ])?
+  let exited = env (overlay) {
+    support.run_snippet(ctx, source, [stage.display(), config_path.display()])
+  }?
+  assert exited.code == 1, exited.stdout + exited.stderr
+  assert audit_failure_names(exited.stdout) == [
+    "ffmpeg reports 9.0.2", "ffmpeg -buildconf has --disable-network",
+  ], exited.stdout
+  let _ = write_fake_command(ffmpeg, [
+    "#!/bin/sh",
+    r"""case "$1:$2" in""",
+    r"""  -hide_banner:-version) exit 0 ;;""",
+    r"""  -hide_banner:-buildconf) printf '%s\n' "--disable-network" ;;""",
+    r"""  -hide_banner:-encoders) cat "$AUDIT_ENCODERS" 2>/dev/null ;;""",
+    "  *) exit 1 ;;",
+    "esac",
+  ])?
+  let empty = env (overlay) {
+    support.run_snippet(ctx, source, [stage.display(), config_path.display()])
+  }?
+  assert empty.code == 1, empty.stdout + empty.stderr
+  assert audit_failure_names(empty.stdout) == ["ffmpeg reports 9.0.2"], empty.stdout
+  for forbidden in ["aac_at", "audiotoolbox"] {
+    let _ = write_fake_command(ffmpeg, [
+      "#!/bin/sh",
+      r"""case "$1:$2" in""",
+      r"""  -hide_banner:-version) printf 'ffmpeg version 9.0.2 fixture\n' ;;""",
+      r"""  -hide_banner:-buildconf) printf '%s\n' "--disable-network" ;;""",
+      r"""  -hide_banner:-encoders) cat "$AUDIT_ENCODERS" 2>/dev/null ;;""",
+      "  *) exit 1 ;;",
+      "esac",
+    ])?
+    encoders.write(forbidden + "\n")?
+    let apple = env (overlay) {
+      support.run_snippet(ctx, source, [stage.display(), config_path.display()])
+    }?
+    assert apple.code == 1, apple.stdout + apple.stderr
+    assert f"FAIL audit: ffmpeg has no Apple encoders: found: {forbidden}" in apple.stdout, apple.stdout
+  }
+}
+
 test audit_runtime_elf_and_macho_contracts { |ctx|
   let scratch = support.scratch(ctx, "audit-runtime-el")?
   let bin = scratch / "bin"
@@ -1315,6 +1425,19 @@ test audit_sdk_checks_files_abi_and_object_scratch { |ctx|
     audit_lib.audit_sdk(common.audit_new(), "aarch64-unknown-linux-musl", "play-sdk", config, stage, "9.0.2", paths)?
   }?
   assert false_count(invalid.results) == 4, f"{false_count(invalid.results)}"
+  version_file.write("#define OTHER_VERSION 1\n")?
+  (stage / "include/zlib.h").remove()?
+  pc.write(r"""prefix=${pcfiledir}/../..""" + "\nLibs.private: -lva\n")?
+  let named_result = run_sdk_audit(ctx, scratch, tmp_root, stage, "aarch64-unknown-linux-musl", "play-sdk", config, bin)?
+  assert named_result.code == 1, named_result.stdout + named_result.stderr
+  assert audit_failure_names(named_result.stdout) == [
+    "ffversion is 9.0.2",
+    "no programs installed",
+    "headers present",
+    "bundled zlib archive",
+    "no glibc symbol versions",
+    "pkg-config declares libva-drm",
+  ], named_result.stdout
 }
 
 test audit_sdk_reports_an_empty_stage_without_running_tools { |ctx|
