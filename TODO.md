@@ -64,11 +64,10 @@ Next: 14
 - **Fix with:** reference-parity
 - **Effort:** S
 
-### FFB-13 · P2 · x86_64 Linux release fails at dav1d since the gluon adoption
+### FFB-13 · P3 · No pull request check builds x86_64 Linux
 
-- **Area:** Build / Release
-- **Where:** docker/Dockerfile:4 (owned-tools image carrying gluon); .github/tools.lock.json:70 (macOS gluon pin); branch `fix/dav1d-nasm-linux` (`.github/workflows/linux-build.yml`)
-- **Problem:** The x86_64 Linux release build fails in dav1d's setup: gluon's Meson dropped the subdirectory of `generator.process()` outputs, so compile edges wait on `cpuid.obj` at the build root, which no edge makes. dav1d assembles its x86 sources with a NASM generator, so only x86_64 Linux hits it. The fix merged in laputa-systems/gluon#90 and released as release-c9b2a7e; the macOS job's `.github/tools.lock.json` pin already records that release (`acbd135`), but the Linux build image still copies gluon from the owned-tools image digest pinned on 2026-12-04 (`a6a1e1b`), before the fix.
-- **Recommendation:** Repin or replace the Linux build image's gluon with a release containing gluon#90 (the macOS pin already points at release-c9b2a7e), then rebase onto main and merge the parked `fix/dav1d-nasm-linux` workflow so a real x86_64 play-sdk build guards it. Accept: that workflow and the x86_64 Linux release build pass.
-- **Fix with:** root-cause
+- **Area:** CI
+- **Where:** .github/workflows/; branch `fix/dav1d-nasm-linux` (`linux-build.yml`, written for the retired `build.py`)
+- **Problem:** Only a release builds x86_64 Linux. dav1d's NASM generator, libdrm's options and the SDK's library paths each broke there with an earlier gluon while the pull request checks stayed green. The build image now pins a gluon release with all three fixes, and every x86_64 profile builds and passes `make verify` locally.
+- **Recommendation:** Add the parked workflow with `make build verify TARGET=x86_64-unknown-linux-musl PROFILES=play-sdk` and the current input paths. Accept: it passes on a pull request that changes `docker/Dockerfile`.
 - **Effort:** S
