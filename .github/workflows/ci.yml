@@ -42,4 +42,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: mutants-diff
-        run: make mutants-diff BASE=${{ github.event.pull_request.base.sha }} SHARD=xsh
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          SHARD: xsh
+        run: make mutants-diff
