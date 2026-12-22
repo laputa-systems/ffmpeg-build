@@ -23,6 +23,6 @@ for program in ffmpeg ffprobe; do
     printf 'PASS owned help: %s\n' "$program"
 done
 json=$("$prefix/bin/ffprobe" -v error -show_program_version -of json)
-printf '%s\n' "$json" | python3 -c 'import json, sys; assert "program_version" in json.load(sys.stdin)'
+case $json in '{'*'"program_version": {'*'}') ;; *) printf '%s\n' "$json"; exit 1 ;; esac
 ! printf '%s\n' "$json" | grep -Fq "$marker"
 printf 'PASS owned help: ffprobe JSON\n'

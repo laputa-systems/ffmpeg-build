@@ -32,7 +32,7 @@ git -C /Users/josh/d/ffmpeg-build remote -v
 | dav1d | 1.5.4 | `https://code.videolan.org/videolan/dav1d/-/archive/1.5.4/dav1d-1.5.4.tar.bz2` | `2abfb0c89212e6e4733a54e0ae509ec00a5b845a6360946f918806e14aedb011` |
 | zlib | 1.3.2 | `https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.xz` | `d7a0654783a4da529d1bb793b7ad9c3318020af77667bcae35f95d0e42a792f3` |
 
-The pins match `play/scripts/build-ffmpeg.sh`, `play/scripts/build-deps.sh`, and `play/scripts/build-deps-linux.sh` at Player HEAD. `build.py fetch` verifies each archive before extraction and again on every cached use.
+The pins match `play/scripts/build-ffmpeg.sh`, `play/scripts/build-deps.sh`, and `play/scripts/build-deps-linux.sh` at Player HEAD. `build.xsh fetch` verifies each archive before extraction and again on every cached use.
 
 ## Player comparison numbers
 

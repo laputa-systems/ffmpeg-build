@@ -50,10 +50,10 @@ jobs:
 
       - name: Read upstream version
         id: version
-        run: echo "version=$(python3 build.py version)" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(sh bootstrap/buildlib-tasks build.xsh version)" >> "$GITHUB_OUTPUT"
 
       - name: Unit tests
-        run: python3 -m unittest discover -s tests
+        run: make test
       - name: Require green CI for this commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -130,7 +130,7 @@ jobs:
         uses: actions/cache@v6.1.0
         with:
           path: .work/cache/sources
-          key: ffmpeg-sources-${{ matrix.target }}-${{ matrix.runner }}-${{ hashFiles('sources.lock.json', 'profiles/*.json', 'build.py', 'scripts/*.sh', 'docker/Dockerfile') }}
+          key: ffmpeg-sources-${{ matrix.target }}-${{ matrix.runner }}-${{ hashFiles('sources.lock.json', 'profiles/*.json', 'build.xsh', 'scripts/*.xsh', 'scripts/*.sh', 'docker/Dockerfile') }}
 
       - uses: actions/download-artifact@v8.0.2
         with:
@@ -176,7 +176,7 @@ jobs:
         env:
           VERSION: ${{ needs.preflight.outputs.version }}
         run: |
-          python3 .github/scripts/assemble_release.py .work/artifacts release "$VERSION" "$GITHUB_SHA"
+          sh bootstrap/buildlib-tasks .github/scripts/assemble_release.xsh .work/artifacts release "$VERSION" "$GITHUB_SHA"
           (cd release && sha256sum -c SHA256SUMS)
 
       - uses: actions/upload-artifact@v7.0.2

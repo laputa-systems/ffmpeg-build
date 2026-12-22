@@ -26,4 +26,4 @@ esac
 platform=$(docker_platform_for "$target")
 
 ensure_fixtures "$platform"
-in_container "$platform" "$image" python3 build.py qualify --archive "$relative"
+in_container "$platform" "$image" sh bootstrap/buildlib-tasks build.xsh qualify --archive "$relative"

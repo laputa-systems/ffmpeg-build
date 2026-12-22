@@ -6,8 +6,8 @@
 
 ```sh
 tests/fixtures/gen.sh .work/fixtures
-python3 build.py build --target aarch64-apple-darwin --profile tools
-python3 build.py audit --target aarch64-apple-darwin --profile tools
+sh bootstrap/buildlib-tasks build.xsh build --target aarch64-apple-darwin --profile tools
+sh bootstrap/buildlib-tasks build.xsh audit --target aarch64-apple-darwin --profile tools
 tests/tools-workflows.sh .work/stage/aarch64-apple-darwin/tools
 tests/encode-command.sh .work/stage/aarch64-apple-darwin/tools
 ```
@@ -19,7 +19,7 @@ scripts/linux-build.sh x86_64-unknown-linux-musl tools
 scripts/linux-build.sh aarch64-unknown-linux-musl tools
 ```
 
-For `tools`, the script runs `build` and `audit`, generates fixtures in the `fixtures` image if they are missing, then copies the stage out of the build tree. It runs `tests/tools-workflows.sh` in the `runtime` image, the fleet Alpine root with only `bash`, `file`, and the owned-tools CPython. That container mounts the copied prefix read-only and has no `/work`, so the pair cannot reach the build prefix.
+For `tools`, the script runs `build` and `audit`, generates fixtures in the `fixtures` image if they are missing, then copies the stage out of the build tree. It runs `tests/tools-workflows.sh` in the `runtime` image, the fleet Alpine root with only `bash`, `file`, and the runtime cache tools. That container mounts the copied prefix read-only and has no `/work`, so the pair cannot reach the build prefix.
 
 `tests/fixtures/gen.sh` needs a full FFmpeg 9.0.2: a host FFmpeg, or the `fixtures` profile build that `scripts/linux-fixtures.sh` produces in the pinned container. That FFmpeg is only a test dependency. The `tools` profile is not expanded to generate fixtures.
 

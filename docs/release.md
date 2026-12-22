@@ -19,14 +19,14 @@ Releases are pre-releases. Consumers enumerate `https://github.com/laputa-system
 
 | Job | Runner | Does |
 | --- | --- | --- |
-| `preflight` | `ubuntu-26.04-arm` | rejects any ref other than the default branch, reads the FFmpeg version from `sources.lock.json`, runs `python3 -m unittest discover -s tests` |
+| `preflight` | `ubuntu-26.04-arm` | rejects any ref other than the default branch, reads the FFmpeg version from `sources.lock.json`, runs `make test` |
 | `fixtures` | `ubuntu-26.04` | `scripts/linux-fixtures.sh`: builds the `fixtures` profile in the pinned image and generates test fixtures with it |
 | `build` | `xcode-27` (Xcode 27.1), `ubuntu-26.04`, `ubuntu-26.04-arm` | `make build TARGET=<triple>`: `build`, `audit`, and `package` for every profile (Linux in the digest-pinned Alpine image, plus `fixtures` on x86-64); on macOS also `tests/tools-workflows.sh` on the tools and runtime stages |
-| `assemble` | `ubuntu-26.04-arm` | `.github/scripts/assemble_release.py`: exactly ten archives and ten manifests, each manifest checked against the commit and the SHA-256 of `sources.lock.json`, and a sorted `SHA256SUMS` |
+| `assemble` | `ubuntu-26.04-arm` | `.github/scripts/assemble_release.xsh`: exactly ten archives and ten manifests, each manifest checked against the commit and the SHA-256 of `sources.lock.json`, and a sorted `SHA256SUMS` |
 | `verify` | `xcode-27`, `ubuntu-26.04`, `ubuntu-26.04-arm` | `sha256sum -c` (`shasum -a 256 -c` on macOS), then `make verify TARGET=<triple>` on the assembled bytes |
 | `publish` | `ubuntu-26.04-arm` | the only job with `contents: write`; rechecks the ref, creates the tag, writes the release notes, creates the pre-release, and compares the published `SHA256SUMS` |
 
-Every action is pinned to a full commit SHA. The Alpine images are the fleet Alpine root (`oci.17166969.xyz/fleet/alpine`, which ships no OpenSSL), pinned by digest in `docker/Dockerfile`. Every Linux image copies CPython from the owned-tools image pinned by digest in the same file, and the build image also copies CMake and gluon (Meson and Ninja) from it; the build image still gains Alpine OpenSSL libraries because `libva-dev` depends on `libxcb-dev`, whose `xcb-proto` pulls Alpine `python3`; the macOS build job installs them from the releases pinned in `.github/tools.lock.json` through `buildlib/setup`. The only cache holds verified source tarballs and the pinned `laputa-buildlib` wheel. Its key covers the source lock, the profiles, `build.py`, the scripts, the Dockerfile, the target, and the runner.
+Every action is pinned to a full commit SHA. The Alpine images are the fleet Alpine root (`oci.17166969.xyz/fleet/alpine`, which ships no OpenSSL), pinned by digest in `docker/Dockerfile`. The build image copies CMake and gluon (Meson and Ninja) from the owned-tools image pinned by digest in the same file; the build image still gains Alpine OpenSSL libraries because `libva-dev` depends on `libxcb-dev`, whose `xcb-proto` pulls Alpine `python3`; the macOS build job installs CMake and gluon from the releases pinned in `.github/tools.lock.json` through `buildlib/setup`. The only cache holds verified source tarballs. Its key covers the source lock, the profiles, `build.xsh`, the scripts, the Dockerfile, the target, and the runner.
 
 ## Assets
 
@@ -77,4 +77,4 @@ Intentional limitations: no network protocols (yt-dlp downloads), no devices bey
 ## Guarantees
 
 - `release.yml` cuts releases only from the default branch, and `publish` refuses an existing `release-<commit>` tag before it creates one.
-- `build.py` fails if `git rev-parse HEAD` is not a commit hash. `audit` and `qualify` require one in the manifest, and `assemble_release.py` rejects an archive or manifest whose commit is not `GITHUB_SHA`, and a manifest whose `sources_lock_sha256` is not the digest of `sources.lock.json` at that commit.
+- `build.xsh` fails if `git rev-parse HEAD` is not a commit hash. `audit` and `qualify` require one in the manifest, and `assemble_release.xsh` rejects an archive or manifest whose commit is not `GITHUB_SHA`, and a manifest whose `sources_lock_sha256` is not the digest of `sources.lock.json` at that commit.

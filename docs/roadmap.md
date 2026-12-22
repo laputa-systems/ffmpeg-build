@@ -28,4 +28,3 @@ No slices are ready.
 - Qualify real GPU VA-API decode with `tests/run.sh linux-vaapi` in `play`, a `/dev/dri/renderD*` node, and a VA driver; SDK linkage audit alone does not prove hardware decode. No ticket recorded.
 - Run Player's GUI, audio, and visual checks on the owner's machine with `scripts/manual-checklist.sh` in `play` (`--fixture-dir .work/fixtures --release`). No ticket recorded.
 - Verify whether the previously recorded local `usr` FFmpeg-pair commits still need to be pushed; the extraction status recorded that as an owner action. No ticket recorded.
-- Follow up the buildlib bootstrap mutation-selector coverage and possible downloader removal; see [buildlib adoption](buildlib-adoption.md#follow-up-outside-this-slice). No ticket recorded.

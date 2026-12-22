@@ -5,12 +5,12 @@
 ## Commands
 
 ```sh
-python3 build.py fetch --target aarch64-apple-darwin --profile play-sdk
-python3 build.py build --target aarch64-apple-darwin --profile play-sdk
-python3 build.py audit --target aarch64-apple-darwin --profile play-sdk
+sh bootstrap/buildlib-tasks build.xsh fetch --target aarch64-apple-darwin --profile play-sdk
+sh bootstrap/buildlib-tasks build.xsh build --target aarch64-apple-darwin --profile play-sdk
+sh bootstrap/buildlib-tasks build.xsh audit --target aarch64-apple-darwin --profile play-sdk
 ```
 
-Linux targets build natively inside the pinned Alpine image in `docker/Dockerfile`; `build.py` refuses a target whose platform and architecture differ from the host's:
+Linux targets build natively inside the pinned Alpine image in `docker/Dockerfile`; `build.xsh` refuses a target whose platform and architecture differ from the host's:
 
 ```sh
 scripts/linux-build.sh x86_64-unknown-linux-musl play-sdk
@@ -21,7 +21,7 @@ The script runs `build` and `audit` in a `linux/amd64` or `linux/arm64` containe
 
 `fetch` verifies every cached archive and every fresh download against `sources.lock.json`. `build` implies `fetch`, extracts into `.work/build/<target>/<profile>/src`, builds zlib and dav1d into the stage, writes `VERSION` into the FFmpeg tree before configure, and installs FFmpeg into `.work/stage/<target>/<profile>`.
 
-A build is skipped only when the stamp fingerprint and the complete stage both match. The stamp records the source lock, profile, `build.py`, target, profile, configure flags, and toolchain.
+A build is skipped only when the stamp fingerprint and the complete stage both match. The stamp records the source lock, profile, `build.xsh` and XSH modules, target, profile, configure flags, and toolchain.
 
 ## Components
 
