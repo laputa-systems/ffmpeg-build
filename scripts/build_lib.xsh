@@ -673,6 +673,7 @@ export proc build_fingerprint(
   for module in modules {
     chunks += [module.read_bytes()?]
   }
+  chunks += [(paths.root / "bootstrap/buildlib-tasks.lock").read_bytes()?]
   chunks += [(paths.root / "sources.lock.json").read_bytes()?]
   chunks += [(paths.root / "patches/ffmpeg-owned-help.patch").read_bytes()?]
   chunks += [profile_path.read_bytes()?]

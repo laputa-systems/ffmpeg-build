@@ -305,6 +305,7 @@ test fingerprint_binds_the_reproducibility_inputs { |ctx|
   let sources: List[FingerprintSource] = [
     {path: root / "build.xsh", content: "builder"},
     {path: scripts / "module.xsh", content: "module"},
+    {path: root / "bootstrap/buildlib-tasks.lock", content: "runtime"},
     {path: root / "sources.lock.json", content: "locked files"},
     {path: patches / "ffmpeg-owned-help.patch", content: "patch"},
     {path: profile, content: "profile"},

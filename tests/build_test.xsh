@@ -96,6 +96,8 @@ test build_completes_stage_publishes_stamp_and_cleans_partial_outputs { |ctx|
   lock = lock.set("schema_version", 1)
   lock = lock.set("inputs", inputs)
   support.write_text(root / "sources.lock.json", json.encode(lock)?)?
+  (root / "bootstrap").mkdir(parents: true)?
+  support.write_text(root / "bootstrap/buildlib-tasks.lock", "runtime")?
   let fakebin = root / "fakebin"
   fakebin.mkdir(parents: true)?
   let incomplete = root / "incomplete"
@@ -212,6 +214,8 @@ test corrupt_build_stamp_defers_rebuild_until_sources_are_available { |ctx|
   profiles.mkdir(parents: true)?
   support.write_text(profiles / "tools.json", (repo / "profiles/tools.json").read_text()?)?
   let _ = fs.copy_file(repo / "sources.lock.json", root / "sources.lock.json", overwrite: true)?
+  (root / "bootstrap").mkdir(parents: true)?
+  support.write_text(root / "bootstrap/buildlib-tasks.lock", "runtime")?
   let fake_bin = root / "fakebin"
   fake_bin.mkdir(parents: true)?
   let _ = write_script(fake_bin / "cc", [
