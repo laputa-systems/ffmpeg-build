@@ -21,7 +21,7 @@ build_profile = $(XSH) build.xsh build --target $(TARGET) --profile $(1) && $(XS
 verify_archive = $(XSH) build.xsh qualify --archive $(1)
 endif
 
-.PHONY: fetch build package verify lint test clean
+.PHONY: fetch build package verify lint test coverage clean
 
 fetch:
 	mkdir -p "$(TMPDIR)"
@@ -47,6 +47,10 @@ verify:
 test:
 	mkdir -p "$(TMPDIR)"
 	$(XSHT) test
+
+coverage:
+	mkdir -p "$(TMPDIR)/coverage"
+	$(XSHT) test --cov --cov-json "$(TMPDIR)/coverage/coverage.json"
 
 lint:
 	mkdir -p "$(TMPDIR)"

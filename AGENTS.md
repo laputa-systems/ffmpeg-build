@@ -40,7 +40,7 @@ scripts/linux-build.sh x86_64-unknown-linux-musl fixtures
 
 ## Verification
 
-- `make lint` runs `xsht check` over `build.xsh`, `scripts/`, `tests/` and `.github/scripts/` and runs ShellCheck on the shell scripts. `make test` runs the native `xsht` suite under `tests/*.xsh`.
+- `make lint` runs `xsht check` over `build.xsh`, `scripts/`, `tests/` and `.github/scripts/` and runs ShellCheck on the shell scripts. `make test` runs the native `xsht` suite under `tests/*.xsh`; `make coverage` runs it with line coverage and writes `.work/tmp/coverage/coverage.json`.
 - The native `make verify` suite separately checks actual artifacts after a build.
 - `tests/source_fetch_test.xsh`, `tests/package_qualify_test.xsh` and `tests/release_test.xsh` cover source acquisition, packaging, qualification and release assembly; `tests/cli_test.xsh` exercises the `build.xsh` version command, target rejection, and required package arguments through the process boundary. The Makefile and native Linux wrapper have separate usage paths.
 - `sources.lock.json` and profile configuration consumed by the builder: `tests/profile_test.xsh`, `tests/configure_test.xsh`; stage synthesis, archives, manifests, symlinks, layouts and audits: `tests/stage_test.xsh` and `tests/audit_test.xsh`; a full synthetic build, stamp and partial-build cleanup: `tests/build_test.xsh`; pinned bootstrap acquisition: `tests/bootstrap_test.xsh`; signal cancellation: `tests/process_test.xsh`. Upstream downloads and full builds run separately.
