@@ -498,7 +498,7 @@ test foreign_dependencies_and_ffmpeg_listings { |ctx|
   let encoders = audit_lib.ffmpeg_codec_names(
     "Encoders:\n V..... = Video\n A..... = Audio\n ------\n V....D png                  PNG image\n S..... mov_text             3GPP Timed Text subtitle\n",
   )
-  assert common.sorted_strings(encoders) == ["mov_text", "png"], "encoders"
+  assert encoders == ["mov_text", "png"], "encoders"
   assert audit_lib.ffmpeg_hwaccel_types("Hardware acceleration methods:\nvaapi\n\n") == ["vaapi"], "hwaccels"
   assert audit_lib.ffmpeg_hwaccel_types("vaapi\n") == ["vaapi"], "hwaccels no header"
   assert audit_lib.ffmpeg_hwaccel_types("\n").len() == 0, "empty hwaccels"

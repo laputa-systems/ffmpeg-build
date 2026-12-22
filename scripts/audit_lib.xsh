@@ -225,7 +225,7 @@ export pure ffmpeg_codec_names(text: Str) -> List[Str] {
       }
     }
   }
-  names
+  common.sorted_strings(names)
 }
 
 ## Hardware acceleration types reported by `ffmpeg -hwaccels`.
@@ -251,7 +251,7 @@ export pure ffmpeg_hwaccel_types(text: Str) -> List[Str] {
       }
     }
   }
-  names
+  common.sorted_strings(names)
 }
 
 ## Problems with a runtime pkg-config file.
