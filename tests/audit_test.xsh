@@ -35,6 +35,16 @@ proc write_fake_command(path: Path, lines: List[Str]) -> Result[Unit, Error] {
   Ok(())
 }
 
+## Run an audit snippet on a host whose `ldd` reports musl.
+proc run_musl_snippet(ctx: TestContext, bin: Path, source: Str, script_args: List[Str]) -> Result[support.RunResult, Error] {
+  bin.mkdir(parents: true)?
+  write_fake_command(bin / "ldd", ["#!/bin/sh", r"""printf 'musl libc\nVersion 1.2.6\n'"""])?
+  let path_env = support.path_with(bin)?
+  env ({PATH: path_env}) {
+    support.run_snippet(ctx, source, script_args)?
+  }
+}
+
 proc runtime_program_lines() -> List[Str] {
   [
     "#!/bin/sh",
@@ -982,18 +992,18 @@ test audit_runtime_checks_shared_configuration_and_dispatches { |ctx|
   let shared_config = "FFMPEG_CONFIGURATION=--disable-network --enable-avdevice\nCONFIG_ZLIB=yes\nCONFIG_GPL=yes\nCONFIG_SHARED=yes\nCFLAGS=-fPIC -march=fixture\n"
   (ffmpeg_build / "ffbuild/config.mak").write(shared_config)?
   let script = "use audit_lib\nuse common\nlet root = Path(args[0])\nlet paths = common.Paths(root: root, work: Path(args[1]) / \".work\", build_root: Path(args[1]) / \".work/build\", stage_root: Path(args[1]) / \".work/stage\", tmp_root: Path(args[1]) / \".work/tmp\", dist: Path(args[1]) / \"dist\", cache: root / \".work/cache/sources\")\nmatch audit_lib.audit(paths, args[2], \"runtime\") {\n  Ok(code) => { exit code }\n  Err(failure) => { eprint $failure.message; exit 1 }\n}\n"
-  let result = support.run_snippet(ctx, script, [repo.display(), root.display(), target])?
+  let result = run_musl_snippet(ctx, root / "bin", script, [repo.display(), root.display(), target])?
   assert !("FAIL audit: shared libraries only" in result.stdout), result.stdout
   assert "FAIL audit: programs are ffmpeg and ffprobe" in result.stdout, result.stdout + result.stderr
   (ffmpeg_build / "ffbuild/config.mak").write(shared_config.replace("CONFIG_SHARED=yes\n", with: ""))?
-  let bad = support.run_snippet(ctx, script, [repo.display(), root.display(), target])?
+  let bad = run_musl_snippet(ctx, root / "bin", script, [repo.display(), root.display(), target])?
   assert "FAIL audit: shared libraries only" in bad.stdout, bad.stdout
   (ffmpeg_build / "ffbuild/config.mak").write(shared_config + "CONFIG_STATIC=yes\n")?
-  let bad_static = support.run_snippet(ctx, script, [repo.display(), root.display(), target])?
+  let bad_static = run_musl_snippet(ctx, root / "bin", script, [repo.display(), root.display(), target])?
   assert "FAIL audit: shared libraries only" in bad_static.stdout, bad_static.stdout
   (ffmpeg_build / "ffbuild/config.mak").write(shared_config)?
   (ffmpeg_build / "config_components.h").write("#define CONFIG_FILE_PROTOCOL 1\n#define CONFIG_MPEG2_VAAPI_HWACCEL 1\n")?
-  let extra = support.run_snippet(ctx, script, [repo.display(), root.display(), target])?
+  let extra = run_musl_snippet(ctx, root / "bin", script, [repo.display(), root.display(), target])?
   assert r"""FAIL audit: no unrequested hwaccels: hwaccels: ["mpeg2_vaapi"]""" in extra.stdout, extra.stdout
 }
 
@@ -1526,11 +1536,11 @@ test audit_sdk_rejects_effective_encoders_and_muxers { |ctx|
   let config_mak = "FFMPEG_CONFIGURATION=--disable-network\nCONFIG_ZLIB=yes\nCFLAGS=-fPIC -march=fixture\n"
   (ffmpeg_build / "ffbuild/config.mak").write(config_mak)?
   let script = "use audit_lib\nuse common\nlet root = Path(args[0])\nlet paths = common.Paths(root: root, work: Path(args[1]) / \".work\", build_root: Path(args[1]) / \".work/build\", stage_root: Path(args[1]) / \".work/stage\", tmp_root: Path(args[1]) / \".work/tmp\", dist: Path(args[1]) / \"dist\", cache: root / \".work/cache/sources\")\nmatch audit_lib.audit(paths, args[2], \"play-sdk\") {\n  Ok(code) => { exit code }\n  Err(failure) => { eprint $failure.message; exit 1 }\n}\n"
-  let clean = support.run_snippet(ctx, script, [repo.display(), root.display(), target])?
+  let clean = run_musl_snippet(ctx, root / "bin", script, [repo.display(), root.display(), target])?
   assert "PASS audit: no encoders" in clean.stdout, clean.stdout + clean.stderr
   assert "PASS audit: no muxers" in clean.stdout, clean.stdout
   (ffmpeg_build / "config_components.h").write("#define CONFIG_FILE_PROTOCOL 1\n#define CONFIG_AAC_ENCODER 1\n#define CONFIG_MP4_MUXER 1\n")?
-  let noisy = support.run_snippet(ctx, script, [repo.display(), root.display(), target])?
+  let noisy = run_musl_snippet(ctx, root / "bin", script, [repo.display(), root.display(), target])?
   assert "FAIL audit: no encoders" in noisy.stdout, noisy.stdout
   assert "FAIL audit: no muxers" in noisy.stdout, noisy.stdout
 }
