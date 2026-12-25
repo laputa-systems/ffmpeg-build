@@ -1,4 +1,4 @@
-# The fleet Alpine root ships no OpenSSL; owned tools supply CMake, Git and gluon (Meson and Ninja).
+# The fleet Alpine root ships no OpenSSL; owned tools supply CMake, Git, Python and gluon (Meson and Ninja).
 FROM --platform=linux/amd64 oci.17166969.xyz/fleet/alpine@sha256:2d75a80170d9754876d0afe00242df944d95f78d69098c39b1651fcb5aa789c4 AS alpine-amd64
 FROM --platform=linux/arm64 oci.17166969.xyz/fleet/alpine@sha256:2d75a80170d9754876d0afe00242df944d95f78d69098c39b1651fcb5aa789c4 AS alpine-arm64
 FROM oci.17166969.xyz/owned-tools@sha256:eec462469e1c37ed397ef3aab7a8e4fbcff940729e31b948ff7efdcc89118ba2 AS owned-tools
@@ -12,23 +12,29 @@ ARG TARGETARCH
 FROM gluon-${TARGETARCH} AS gluon
 
 FROM alpine-${TARGETARCH} AS build
+# libva-dev's X11 dependencies bring Alpine's Python and OpenSSL, so only its headers and
+# pkg-config files are unpacked, over the installed libva.
 RUN apk add --no-cache \
-        bash build-base binutils ca-certificates curl diffutils file linux-headers nasm perl \
+        bash build-base binutils curl diffutils file linux-headers nasm perl \
         pkgconf tar xz bzip2 \
-        libva-dev libdrm-dev
+        libva libdrm-dev \
+ && apk fetch --no-cache --output /tmp libva-dev \
+ && apk extract --destination / /tmp/libva-dev-*.apk \
+ && rm /tmp/libva-dev-*.apk
 COPY --from=owned-tools /opt/laputa/cmake /opt/laputa/cmake
 COPY --from=gluon /gluon.tar.xz /tmp/gluon.tar.xz
 RUN mkdir -p /opt/laputa/gluon && tar -xJf /tmp/gluon.tar.xz -C /opt/laputa/gluon && rm /tmp/gluon.tar.xz
 COPY --from=owned-tools /opt/laputa/git /opt/laputa/git
-ENV PATH=$PATH:/opt/laputa/cmake/bin:/opt/laputa/gluon:/opt/laputa/git/bin
+COPY --from=owned-tools /opt/laputa/cpython /opt/laputa/cpython
+ENV PATH=$PATH:/opt/laputa/cmake/bin:/opt/laputa/gluon:/opt/laputa/git/bin:/opt/laputa/cpython/bin
 WORKDIR /work
 
 FROM alpine-${TARGETARCH} AS fixtures
-RUN apk add --no-cache bash ca-certificates curl file
+RUN apk add --no-cache bash curl file
 WORKDIR /work
 
 FROM alpine-${TARGETARCH} AS runtime
-RUN apk add --no-cache bash ca-certificates curl file
+RUN apk add --no-cache bash curl file
 
 FROM runtime AS runtime-libva
 RUN apk add --no-cache libva
