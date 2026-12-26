@@ -19,7 +19,7 @@ probe_media() {
         codec=${file#video-}
         codec=${codec%.mp4}
         "$probe" -v error -select_streams v:0 -show_entries stream=codec_name,width,height -of json "$directory/$file" |
-            jq -e --arg codec "$codec" '.streams == [{codec_name:$codec,width:640,height:360}]' >/dev/null
+            jq -e --arg codec "$codec" '.streams == [{codec_name:$codec,width:640,height:360}]' >/dev/null || return
     done
     echo 'Verified fixture streams: H.264 and AV1, 640x360.'
 }
@@ -28,7 +28,7 @@ probe_media() {
 # is mutable. Bind the recipe to both actually resolved package inventories and
 # to the manually extracted libva development files (not in the apk database).
 image_lock() {
-    docker run --rm --network none --platform linux/amd64 "$1" sh -ec '
+    docker run --rm --network none --pull=never --platform linux/amd64 "$1" sh -ec '
         set -o pipefail
         sha256sum /lib/apk/db/installed
         if [ "$1" = build ]; then
@@ -53,9 +53,29 @@ capture_environment() {
 }
 
 resolve_recipe() {
-    build=$(container_image linux/amd64 build)
-    generator=$(container_image linux/amd64 fixtures)
+    build=$(container_image linux/amd64 build) || return
+    generator=$(container_image linux/amd64 fixtures) || return
     capture_environment
+}
+
+produce_media() {
+    local directory=$1 expected
+    resolve_recipe || return
+    expected="$key:$build_id:$generator_id"
+
+    # Re-running Docker builds can retag otherwise equivalent images. Run
+    # both existing phases on the exact local IDs we fingerprinted instead.
+    build=$build_id
+    generator=$generator_id
+    ensure_fixtures linux/amd64 "$build" "$generator" || return
+    capture_environment || return
+    if [[ "$key:$build_id:$generator_id" != "$expected" ]]; then
+        echo 'SDK fixture builder or generator changed during production; refusing to publish.' >&2
+        return 1
+    fi
+    mkdir "$directory" || return
+    cp .work/fixtures/video-h264.mp4 .work/fixtures/video-av1.mp4 "$directory/" || return
+    probe_media "$directory"
 }
 
 recipe_digest() {
@@ -94,17 +114,7 @@ if [[ $1 == seed ]]; then
         echo 'The existing verified main seed remains valid; not rebuilding or extending its retention.'
         exit 0
     fi
-    resolve_recipe
-    expected="$key:$build_id:$generator_id"
-    scripts/linux-fixtures.sh
-    capture_environment
-    if [[ "$key:$build_id:$generator_id" != "$expected" ]]; then
-        echo 'SDK fixture builder or generator changed during production; refusing to publish.' >&2
-        exit 1
-    fi
-    mkdir "$scratch/media"
-    cp .work/fixtures/video-h264.mp4 .work/fixtures/video-av1.mp4 "$scratch/media/"
-    probe_media "$scratch/media"
+    produce_media "$scratch/media"
     sh bootstrap/buildlib-tasks .github/scripts/sdk_fixtures.xsh seal "$scratch/media" "$key" "$GITHUB_SHA" \
         "$build_id" "$generator_id"
     mv -T "$scratch/media" .work/sdk-fixture-seed

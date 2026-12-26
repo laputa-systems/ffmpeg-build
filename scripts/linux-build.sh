@@ -17,9 +17,7 @@ case "$profile" in
     *) usage ;;
 esac
 
-in_container "$platform" build sh -c \
-    'sh bootstrap/buildlib-tasks build.xsh build --target "$1" --profile "$2" && sh bootstrap/buildlib-tasks build.xsh audit --target "$1" --profile "$2"' \
-    sh "$target" "$profile"
+build_linux_profile "$platform" "$target" "$profile"
 
 case "$profile" in
     tools) image=runtime ;;

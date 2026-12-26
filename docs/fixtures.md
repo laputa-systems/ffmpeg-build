@@ -74,9 +74,10 @@ reachable from main, and the exact tracked input tree and resolved recipe.
 The key binds the tracked recipe, sources, profiles, patches, bootstrap and
 Docker inputs plus both resolved APK inventories and the separately extracted
 libva development files. The receipt records the producer commit and image
-IDs; the producer checks those exact images and their environment again after
-generation. The downloader validates the artifact digest, inventory, sizes and media
-SHA-256 values before use.
+IDs. The producer runs the build, audit and generator using those two local
+IDs without rebuilding their mutable tags or pulling replacement images, then
+checks both IDs and the environment again. The downloader validates the
+artifact digest, inventory, sizes and media SHA-256 values before use.
 
 Missing, expired or rejected data invokes the existing fixture generation.
 The SDK is always rebuilt, audited, linked and run against H.264 and AV1,
