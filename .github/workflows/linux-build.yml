@@ -54,14 +54,18 @@ jobs:
     timeout-minutes: 35
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Build and verify the two native SDK media files
         id: seed
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/sdk-fixture-cache.sh seed
       - uses: actions/upload-artifact@v7.0.2
+        if: steps.seed.outputs.artifact != ''
         with:
           name: ${{ steps.seed.outputs.artifact }}
           path: .work/sdk-fixture-seed/*
