@@ -12,6 +12,7 @@ ARG TARGETARCH
 FROM gluon-${TARGETARCH} AS gluon
 
 FROM alpine-${TARGETARCH} AS build
+# The native x86_64 play-sdk CI gate exercises dav1d's NASM generation in this stage.
 # libva-dev's X11 dependencies bring Alpine's Python and OpenSSL, so only its headers and
 # pkg-config files are unpacked, over the installed libva.
 RUN apk add --no-cache \

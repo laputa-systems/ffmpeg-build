@@ -1,0 +1,79 @@
+name: linux-build
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/linux-build.yml
+      - Makefile
+      - bootstrap/buildlib-tasks
+      - bootstrap/buildlib-tasks.lock
+      - build.xsh
+      - docker/**
+      - patches/**
+      - profiles/fixtures.json
+      - profiles/play-sdk.json
+      - scripts/**
+      - sources.lock.json
+      - tests/fixtures/gen.sh
+      - tests/qualify-sdk.sh
+      - tests/sdk-consumer.c
+
+permissions: {}
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.event.pull_request.number }}"
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  play-sdk:
+    name: play-sdk (x86_64-unknown-linux-musl)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      TARGET: x86_64-unknown-linux-musl
+      PROFILES: play-sdk
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Cache verified sources
+        uses: actions/cache@v6.1.0
+        with:
+          path: .work/cache/sources
+          key: ffmpeg-sdk-sources-x86_64-${{ hashFiles('sources.lock.json') }}
+
+      - name: Build and qualify the native SDK archive
+        run: |
+          test "$(uname -m)" = x86_64
+          make build verify TARGET="$TARGET" PROFILES="$PROFILES"
+
+      - name: Check archive provenance and repeatable packaging
+        run: |
+          shopt -s nullglob
+          archives=(dist/ffmpeg-play-sdk-*-"$TARGET".tar.xz)
+          test "${#archives[@]}" -eq 1
+          manifest="${archives[0]%.tar.xz}.manifest.json"
+          lock_sha=$(sha256sum sources.lock.json)
+          jq -e --arg target "$TARGET" --arg sha "$GITHUB_SHA" --arg lock "${lock_sha%% *}" \
+            '.product == "ffmpeg-play-sdk" and .target == $target and
+             .source_revision == $sha and .sources_lock_sha256 == $lock' "$manifest"
+          (cd dist && sha256sum "${archives[0]##*/}" "${manifest##*/}" > ffb13-sdk.SHA256SUMS)
+          make package TARGET="$TARGET" PROFILES="$PROFILES"
+          (cd dist && sha256sum -c --strict ffb13-sdk.SHA256SUMS)
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: play-sdk-x86_64-musl
+          path: |
+            dist/ffmpeg-play-sdk-*-x86_64-unknown-linux-musl.tar.xz
+            dist/ffmpeg-play-sdk-*-x86_64-unknown-linux-musl.manifest.json
+            dist/ffb13-sdk.SHA256SUMS
+          if-no-files-found: error
+          retention-days: 3
