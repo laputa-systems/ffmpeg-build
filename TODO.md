@@ -1,5 +1,5 @@
 Prefix: FFB
-Next: 14
+Next: 15
 
 ### FFB-2 · P3 · Releases cannot serve as Chromium's system FFmpeg, so the Hydrogen browser compiles its own
 
@@ -73,3 +73,13 @@ Next: 14
 - **Acceptance:** The workflow passes on a pull request that changes `docker/Dockerfile`.
 - **Fix with:** none
 - **Effort:** S
+
+### FFB-14 · P3 · The runtime cannot encode raw RGB frames as H.264 with fades
+
+- **Area:** Profiles / Consumers
+- **Where:** profiles/tools.json, profiles/runtime.json, sources.lock.json, Linux owned-tools image
+- **Problem:** A fleet film export pipes raw RGB24 frames through fade filters and encodes H.264 with libx264 plus AAC into MP4. The runtime at 2abd44b lacks the rawvideo demuxer and decoder, the fade filter and libx264. Its H.264 decoder and libx265 encoder cannot provide this output. The fixtures binary is restricted to test data.
+- **Recommendation:** Qualify the missing components in tools and its runtime union, reusing the pinned x264 source under the GPL profile. Keep play-sdk unchanged. Refresh the owned-tools image under separate publication authority.
+- **Acceptance:** On both Linux architectures, pipe synthetic RGB24 frames through fade-in and fade-out with a WAV track. Verify H.264 video, AAC audio and readable MP4 output with the packaged tools and then the pinned runtime image. Check the profile, license and linkage gates before retiring the consumer exception.
+- **Fix with:** reference-parity
+- **Effort:** M
