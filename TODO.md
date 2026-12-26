@@ -69,5 +69,7 @@ Next: 14
 - **Area:** CI
 - **Where:** .github/workflows/; branch `fix/dav1d-nasm-linux` (`linux-build.yml`, written for the retired `build.py`)
 - **Problem:** Only a release builds x86_64 Linux. dav1d's NASM generator, libdrm's options and the SDK's library paths each broke there with an earlier gluon while the pull request checks stayed green. The build image now pins a gluon release with all three fixes, and every x86_64 profile builds and passes `make verify` locally.
-- **Recommendation:** Add the parked workflow with `make build verify TARGET=x86_64-unknown-linux-musl PROFILES=play-sdk` and the current input paths. Accept: it passes on a pull request that changes `docker/Dockerfile`.
+- **Recommendation:** Add the parked workflow with `make build verify TARGET=x86_64-unknown-linux-musl PROFILES=play-sdk` and the current input paths.
+- **Acceptance:** The workflow passes on a pull request that changes `docker/Dockerfile`.
+- **Fix with:** none
 - **Effort:** S
