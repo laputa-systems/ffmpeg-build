@@ -120,8 +120,7 @@ jobs:
             test "${#archives[@]}" -eq 1
             scripts/linux-qualify.sh "${archives[0]}" --sdk-fixtures .work/sdk-ci-fixtures
           else
-            scripts/linux-fixtures.sh
-            bash .github/scripts/sdk-fixture-cache.sh probe
+            bash .github/scripts/sdk-fixture-cache.sh prove
             make verify TARGET="$TARGET" PROFILES="$PROFILES"
           fi
 

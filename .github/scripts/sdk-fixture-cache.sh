@@ -7,8 +7,8 @@ cd "$ROOT"
 [[ "$(uname -m)" == x86_64 ]]
 export LC_ALL=C
 case "${1:-}" in
-    seed|restore|probe) ;;
-    *) echo 'usage: sdk-fixture-cache.sh {seed|restore|probe}' >&2; exit 2 ;;
+    seed|restore|probe|prove) ;;
+    *) echo 'usage: sdk-fixture-cache.sh {seed|restore|probe|prove}' >&2; exit 2 ;;
 esac
 [[ $# == 1 ]]
 
@@ -103,6 +103,13 @@ name="ffmpeg-sdk-fixtures-v1-$recipe"
 mkdir -p .work/tmp
 scratch=$(mktemp -d .work/tmp/sdk-fixtures.XXXXXXXX)
 trap 'rm -rf -- "$scratch"' EXIT
+
+if [[ $1 == prove ]]; then
+    [[ ${GITHUB_EVENT_NAME:-} == pull_request ]]
+    produce_media "$scratch/media"
+    echo 'Verified the native media producer without publishing a seed.'
+    exit 0
+fi
 
 if [[ $1 == seed ]]; then
     if [ "${GITHUB_REF:-}" != refs/heads/main ]; then
