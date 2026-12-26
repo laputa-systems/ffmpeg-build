@@ -291,7 +291,13 @@ export proc qualify(archive_path: Path, paths: common.Paths) -> Result[Int, Erro
     common.QUALIFY_SCRIPTS.get(artifact) ?? ""
   }
   let script = paths.root / "tests" / script_name
-  let status = process_lib.status_inherited(["bash", script, prefix, target])?
+  let sdk_fixtures = env.get_or("FFMPEG_CI_SDK_FIXTURES", "")?
+  guard sdk_fixtures == "" or (profile_name == "play-sdk" and target == "x86_64-unknown-linux-musl"
+    and sdk_fixtures == "/work/.work/sdk-ci-fixtures") else { fail "unexpected SDK CI fixture directory" }
+  let command: List[Any] = if sdk_fixtures != "" {
+    ["bash", script, prefix, target, sdk_fixtures]
+  } else { ["bash", script, prefix, target] }
+  let status = process_lib.status_inherited(command)?
   check = common.audit_case(check, f"{script.name()} passes", status == 0)
   Ok(common.audit_finish(check))
 }

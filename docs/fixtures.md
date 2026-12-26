@@ -62,3 +62,22 @@ PATH="$PWD/.work/stage/x86_64-unknown-linux-musl/fixtures/bin:$PATH" \
 ```
 
 `scripts/linux-fixtures.sh` already does this inside the `fixtures` container with `FIXTURE_FFMPEG` set to the stage's `ffmpeg`. The binaries are `-static-pie`, stripped, with a 2 MiB `PT_GNU_STACK`: no `INTERP`, no `NEEDED`, and no `GLIBC_` symbol versions. On Linux, structure must match the tracked manifest; the bytes differ from the macOS encoders, and Play compares each entry minus `sha256` and `bytes`.
+
+## Native SDK CI
+
+The x86-64 Linux SDK pull-request gate can reuse just the H.264 and AV1
+inputs. Its producer is the `linux-build` workflow on `main`: it builds and
+audits the normal fixture profile, generates the corpus, probes the two
+streams, and uploads only those two files and a receipt. The lookup requires
+a completed successful main run of that workflow and the exact input key.
+The key binds the tracked recipe, sources, profiles, patches, bootstrap and
+Docker inputs plus both resolved APK inventories and the separately extracted
+libva development files. The receipt records the producer commit and image
+IDs; the downloader validates the artifact digest, inventory, sizes and media
+SHA-256 values before use.
+
+Missing, expired or rejected data invokes the existing fixture generation.
+The SDK is always rebuilt, audited, linked and run against H.264 and AV1,
+and the archive provenance and repack checks still run. No producer tools
+or SDK binaries are reused by this path. Release fixture generation is
+unchanged. A main-branch dispatch can seed data once it expires.
