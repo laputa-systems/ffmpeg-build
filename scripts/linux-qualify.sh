@@ -3,10 +3,10 @@ set -euo pipefail
 
 . "$(dirname "$0")/linux-container.sh"
 
-[ $# -eq 1 ] || {
-    printf 'usage: %s <dist/ffmpeg-<profile>-<version>-<linux-musl-target>.tar.xz>\n' "$0" >&2
+if [ $# -ne 1 ] && { [ $# -ne 3 ] || [ "$2" != --sdk-fixtures ]; }; then
+    printf 'usage: %s <linux-musl-archive> [--sdk-fixtures <verified-directory>]\n' "$0" >&2
     exit 2
-}
+fi
 archive=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 case $archive in
     "$ROOT"/*) relative=${archive#"$ROOT"/} ;;
@@ -25,5 +25,19 @@ case $name in
 esac
 platform=$(docker_platform_for "$target")
 
-ensure_fixtures "$platform"
-in_container "$platform" "$image" sh bootstrap/buildlib-tasks build.xsh qualify --archive "$relative"
+if [ $# -eq 3 ]; then
+    case $name in
+        ffmpeg-play-sdk-*-x86_64-unknown-linux-musl.tar.xz) ;;
+        *) printf 'error: SDK fixtures are only accepted for the play-sdk profile\n' >&2; exit 2 ;;
+    esac
+    fixture_dir=$(cd "$3" && pwd -P)
+    if [ "$fixture_dir" != "$ROOT/.work/sdk-ci-fixtures" ]; then
+        printf 'error: SDK fixtures must be in the verified CI directory\n' >&2
+        exit 2
+    fi
+    in_container "$platform" "$image" env FFMPEG_CI_SDK_FIXTURES=/work/.work/sdk-ci-fixtures \
+        sh bootstrap/buildlib-tasks build.xsh qualify --archive "$relative"
+else
+    ensure_fixtures "$platform"
+    in_container "$platform" "$image" sh bootstrap/buildlib-tasks build.xsh qualify --archive "$relative"
+fi

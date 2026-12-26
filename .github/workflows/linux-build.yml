@@ -1,9 +1,27 @@
 name: linux-build
 
 on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/linux-build.yml
+      - .github/scripts/sdk-fixture-cache.sh
+      - .github/scripts/sdk_fixtures*.xsh
+      - bootstrap/buildlib-tasks
+      - bootstrap/buildlib-tasks.lock
+      - build.xsh
+      - docker/**
+      - patches/**
+      - profiles/fixtures.json
+      - scripts/**
+      - sources.lock.json
+      - tests/fixtures/gen.sh
   pull_request:
     paths:
       - .github/workflows/linux-build.yml
+      - .github/scripts/sdk-fixture-cache.sh
+      - .github/scripts/sdk_fixtures*.xsh
       - Makefile
       - bootstrap/buildlib-tasks
       - bootstrap/buildlib-tasks.lock
@@ -21,7 +39,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: "${{ github.workflow }}-${{ github.event.pull_request.number }}"
+  group: "${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}"
   cancel-in-progress: true
 
 defaults:
@@ -29,12 +47,39 @@ defaults:
     shell: bash -euo pipefail {0}
 
 jobs:
+  sdk-fixtures:
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    name: Seed native SDK fixture data
+    runs-on: ubuntu-26.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and verify the two native SDK media files
+        id: seed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/sdk-fixture-cache.sh seed
+      - uses: actions/upload-artifact@v7.0.2
+        if: steps.seed.outputs.artifact != ''
+        with:
+          name: ${{ steps.seed.outputs.artifact }}
+          path: .work/sdk-fixture-seed/*
+          if-no-files-found: error
+          retention-days: 30
+
   play-sdk:
+    if: github.event_name == 'pull_request'
     name: play-sdk (x86_64-unknown-linux-musl)
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     permissions:
       contents: read
+      actions: read
     env:
       TARGET: x86_64-unknown-linux-musl
       PROFILES: play-sdk
@@ -49,10 +94,36 @@ jobs:
           path: .work/cache/sources
           key: ffmpeg-sdk-sources-x86_64-${{ hashFiles('sources.lock.json') }}
 
-      - name: Build and qualify the native SDK archive
+      - name: Build the native SDK archive
         run: |
           test "$(uname -m)" = x86_64
-          make build verify TARGET="$TARGET" PROFILES="$PROFILES"
+          make build TARGET="$TARGET" PROFILES="$PROFILES"
+
+      - name: Look for verified native SDK media from main
+        id: media
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if timeout 180s bash .github/scripts/sdk-fixture-cache.sh restore; then
+            echo 'verified=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Running full fixture generation and qualification.'
+          fi
+
+      - name: Qualify the native SDK archive
+        env:
+          VERIFIED_MEDIA: ${{ steps.media.outputs.verified }}
+        run: |
+          if [[ "$VERIFIED_MEDIA" == true ]]; then
+            shopt -s nullglob
+            archives=(dist/ffmpeg-play-sdk-*-"$TARGET".tar.xz)
+            test "${#archives[@]}" -eq 1
+            scripts/linux-qualify.sh "${archives[0]}" --sdk-fixtures .work/sdk-ci-fixtures
+          else
+            scripts/linux-fixtures.sh
+            bash .github/scripts/sdk-fixture-cache.sh probe
+            make verify TARGET="$TARGET" PROFILES="$PROFILES"
+          fi
 
       - name: Check archive provenance and repeatable packaging
         run: |
