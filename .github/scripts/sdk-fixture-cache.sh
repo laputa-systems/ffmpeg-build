@@ -34,7 +34,7 @@ image_lock() {
         if [ "$1" = build ]; then
             headers=$(find /usr/include/va -type f)
             test -n "$headers"
-            printf '%s\n' "$headers" | LC_ALL=C sort | xargs sha256sum
+            printf "%s\n" "$headers" | LC_ALL=C sort | xargs sha256sum
             sha256sum /usr/lib/pkgconfig/libva*.pc
         fi
     ' sh "$2"
