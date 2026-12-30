@@ -1,0 +1,18 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/ffmpeg-build",
+    "id": "FFB-3"
+  },
+  "title": "Measure shipped media throughput",
+  "priority": "P3",
+  "state": "open",
+  "problem": "Unproven: qualification checks output but has no representative timed decode or encode workload, so a user-visible playback or transcoding slowdown could ship unseen. There is no paired baseline, resource attribution, or host-validity record. Where: tests/tools-workflows.sh:187; tests/encode-command.sh:45; tests/qualify-runtime.sh:78.",
+  "recommendation": "Establish target-specific shipped-profile decode and encode workloads with pinned media, completed-work and correctness checks, paired baselines, and separate CPU and memory attribution.",
+  "scope": [
+    "tests/tools-workflows.sh",
+    "tests/encode-command.sh",
+    "tests/qualify-runtime.sh"
+  ]
+}

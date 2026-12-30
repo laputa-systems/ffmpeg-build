@@ -1,0 +1,18 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/ffmpeg-build",
+    "id": "FFB-5"
+  },
+  "title": "Track shipped artifact size and startup",
+  "priority": "P3",
+  "state": "open",
+  "problem": "The historical size figures describe Player, not current producer archives; qualification checks program version but does not measure shipped binary startup. Changes to size or startup have no producer baseline or regression check. Where: docs/baseline.md:37; Makefile:36; tests/tools-workflows.sh:108.",
+  "recommendation": "Measure profile archive and installed sizes and target-specific ffmpeg and ffprobe startup against comparable artifacts; record the inputs and distinguish cold and warm startup.",
+  "scope": [
+    "docs/baseline.md",
+    "Makefile",
+    "tests/tools-workflows.sh"
+  ]
+}

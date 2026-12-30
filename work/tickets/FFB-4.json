@@ -1,0 +1,17 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/ffmpeg-build",
+    "id": "FFB-4"
+  },
+  "title": "Measure profile build cost",
+  "priority": "P3",
+  "state": "open",
+  "problem": "Historical profile build timings were taken on a busy host and include emulation for Linux; they do not establish repeatable native build time, CPU, memory or I/O baselines per target. Where: docs/baseline.md; Makefile:30.",
+  "recommendation": "Define repeatable clean and warm profile builds with input and host identity, completed artifacts, paired comparisons and separate process-tree resource attribution.",
+  "scope": [
+    "docs/baseline.md",
+    "Makefile"
+  ]
+}
