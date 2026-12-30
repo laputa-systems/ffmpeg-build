@@ -18,11 +18,11 @@ No slices are ready.
 
 ## Later
 
-- FFB-10: Pin libzimg and add `zscale`/`tonemap` for toolbox's HDR encode path; FFB-6 (closed) delivered the null muxer, audio analysis filters and `libx265`; see [the tickets](../TODO.md).
-- FFB-2: Evaluate a Chromium-compatible shared FFmpeg profile; see [the ticket](../TODO.md).
-- FFB-3: Establish representative shipped media throughput baselines; see [the ticket](../TODO.md).
-- FFB-4: Establish repeatable native profile build-cost baselines; see [the ticket](../TODO.md) and [baseline evidence](baseline.md).
-- FFB-5: Measure shipped artifact sizes and startup; see [the ticket](../TODO.md).
+- FFB-10: Pin libzimg and add `zscale`/`tonemap` for toolbox's HDR encode path; FFB-6 (closed) delivered the null muxer, audio analysis filters and `libx265`; see [the tickets](../work/tickets).
+- FFB-2: Evaluate a Chromium-compatible shared FFmpeg profile; see [the ticket](../work/tickets).
+- FFB-3: Establish representative shipped media throughput baselines; see [the ticket](../work/tickets).
+- FFB-4: Establish repeatable native profile build-cost baselines; see [the ticket](../work/tickets) and [baseline evidence](baseline.md).
+- FFB-5: Measure shipped artifact sizes and startup; see [the ticket](../work/tickets).
 - Qualify Apple VideoToolbox with `encode archive-720p-cq52 <disposable fixture>` and confirm HEVC `hvc1` and AAC output; encoder availability alone does not prove hardware execution. No ticket recorded.
 - Qualify provisioning on a disposable Alpine edge host with `doas env INSTALL_MODE=server sh usr/host/alpine/install.sh` and `doas sh usr/host/alpine/verify.sh`; container tests do not prove host provisioning. No ticket recorded.
 - Qualify real GPU VA-API decode with `tests/run.sh linux-vaapi` in `play`, a `/dev/dri/renderD*` node, and a VA driver; SDK linkage audit alone does not prove hardware decode. No ticket recorded.
